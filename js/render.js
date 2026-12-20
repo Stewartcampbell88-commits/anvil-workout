@@ -27,6 +27,7 @@ function restModeLabel(){
 }
 function exNameHtml(ex, ei){ return `<span class="ex-name" data-act="howto" data-i="${ei}" role="button" tabindex="0" aria-label="How to do ${esc(ex.name)}">${esc(ex.name)}<i class="ex-info" aria-hidden="true">i</i></span>`; }
 function render(){
+  applyAnvilTheme();
   const program = getProgram(state.programId);
   const ci = currentIndex(state.exercises);
   const active = state.exercises[ci];
@@ -669,4 +670,18 @@ function renderHowToGuide(){
       "3 short sessions → reset week (drop kg first if loaded).",
     ])}
   </div>`;
+}
+
+/** v67 OLED black theme for ANVIL only: Day A electric cyan, Day B volt lime, Mobility (and any non-A/B view) cyan.
+ *  Other programs (EMBER, TITAN, …) get no data-theme, so they keep the original palette. */
+function applyAnvilTheme(){
+  const root = document.documentElement;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (state.programId === "anvil") {
+    root.dataset.theme = state.mobile ? "anvil-mob" : (state.dayIndex === 1 ? "anvil-b" : "anvil-a");
+    if (meta) meta.setAttribute("content", "#000000");
+  } else {
+    delete root.dataset.theme;
+    if (meta) meta.setAttribute("content", "#0d0d0d");
+  }
 }

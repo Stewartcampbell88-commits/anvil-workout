@@ -298,3 +298,27 @@ main.has-tabs { padding-bottom: max(5.5rem, calc(env(safe-area-inset-bottom) + 4
 .guide { display:grid; gap:0.75rem; }
 .guide .guide-sec { margin:0; }
 .guide-list { margin:0.5rem 0 0; padding-left:1.1rem; display:grid; gap:0.4rem; font-size:0.875rem; line-height:1.45; }
+
+/* v67 OLED black theme — ANVIL only (html[data-theme="anvil-a" | "anvil-b" | "anvil-mob"]). EMBER / TITAN / other programs keep :root. */
+html[data-theme^="anvil-"] {
+  --bg:#000000; --surface:#0c0c0e; --inset:#070709; --fg:#ffffff; --muted:#a3a3a3; --border:#1c1c1f;
+  --primary:#00E5FF; --primary-fg:#000000;
+  color-scheme: dark;
+}
+html[data-theme="anvil-b"] { --primary:#CCFF00; --primary-fg:#000000; }
+html[data-theme^="anvil-"] .card,
+html[data-theme^="anvil-"] .timer-bar,
+html[data-theme^="anvil-"] .panel,
+html[data-theme^="anvil-"] .seg { box-shadow:0 0 0 1px #26262a; }
+html[data-theme^="anvil-"] .card.active { box-shadow:0 0 0 1.5px var(--primary); }
+html[data-theme^="anvil-"] .icon-btn,
+html[data-theme^="anvil-"] .days button:not(.on),
+html[data-theme^="anvil-"] .set-hit,
+html[data-theme^="anvil-"] .set-tool,
+html[data-theme^="anvil-"] .tab-bar button:not(.on),
+html[data-theme^="anvil-"] .settings-nav button:not(.on),
+html[data-theme^="anvil-"] .split button:not(.primary):not(.on) { background:#16161a; }
+html[data-theme^="anvil-"] .set.ok .set-hit { background:var(--primary); color:var(--primary-fg); }
+html[data-theme^="anvil-"] .timer-bar .big,
+html[data-theme^="anvil-"] .rest-box .big { color:var(--primary); }
+html[data-theme^="anvil-"] .ws-pill { color:var(--primary-fg); }
