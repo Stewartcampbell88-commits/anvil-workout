@@ -293,3 +293,8 @@ main.has-tabs { padding-bottom: max(5.5rem, calc(env(safe-area-inset-bottom) + 4
 
 /* v62 chain allowance reminder */
 .chain-ahead { margin:.35rem 0 0; font-size:.85rem; font-weight:600; color:var(--warn); }
+
+/* Settings → How-to guide (v65 follow-up) */
+.guide { display:grid; gap:0.75rem; }
+.guide .guide-sec { margin:0; }
+.guide-list { margin:0.5rem 0 0; padding-left:1.1rem; display:grid; gap:0.4rem; font-size:0.875rem; line-height:1.45; }

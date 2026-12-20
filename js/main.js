@@ -54,7 +54,7 @@ document.getElementById("app").addEventListener("click", (e) => {
   else if (act==="run-why") runSkipReason(btn.dataset.r);
   else if (act==="run-close") { stopRoutine(); render(); }
   else if (act==="program") { setProgram(btn.dataset.id, 0); stopRest(); ui.panel="none"; toast(`${getProgram(btn.dataset.id).name} loaded`); render(); }
-  else if (act==="settings-tab") { const tab=btn.dataset.tab; if (["program","sound","history","progress","backup","about"].includes(tab)) { ui.settingsTab=tab; render(); } }
+  else if (act==="settings-tab") { const tab=btn.dataset.tab; if (["program","sound","history","progress","guide","backup","about"].includes(tab)) { ui.settingsTab=tab; render(); } }
   else if (act==="main-tab") {
     const tab = btn.dataset.tab;
     if (tab === "workout" || tab === "walk") {
@@ -64,7 +64,7 @@ document.getElementById("app").addEventListener("click", (e) => {
     }
   }
   else if (act==="walk-toggle") { toggleWalk(); }
-  else if (act==="panel") { const next=btn.dataset.p; const opening=ui.panel!==next; ui.panel=opening?next:"none"; if (!opening || next!=="add") ui.pending=null; render(); }
+  else if (act==="panel") { const next=btn.dataset.p; const opening=ui.panel!==next; ui.panel=opening?next:"none"; if (!opening || next!=="add") ui.pending=null; render(); if (opening && (next==="add" || next==="remove")) bringListPanelIntoView(next); }
   else if (act==="remove") { if (!removeExercise(btn.dataset.id)) toast("Keep at least one lift"); else toast(`${btn.dataset.name} removed`); render(); }
   else if (act==="pick") {
     const lift = LIBRARY.flatMap(g=>g.lifts).find(l=>l.id===btn.dataset.id);
@@ -181,4 +181,17 @@ if (location.protocol.startsWith("http") && "serviceWorker" in navigator) {
   document.addEventListener("visibilitychange", pokeUpdate);
   window.addEventListener("focus", pokeUpdate);
   setInterval(pokeUpdate, 60 * 60 * 1000);
+}
+
+/** v66: with the bottom instruction footer gone, the Add / Remove panels open right above the fixed tab bar.
+ *  If a panel opens partly hidden behind (or below) the tab bar, scroll just enough to show it above the bar. */
+function bringListPanelIntoView(which){
+  const el = document.querySelector(`[data-list-panel="${which}"]`);
+  if (!el) return;
+  const bar = document.querySelector(".tab-bar");
+  const limit = (bar ? bar.getBoundingClientRect().top : window.innerHeight) - 8;
+  const r = el.getBoundingClientRect();
+  if (r.top >= limit) return; // panel starts below the visible area: leave it
+  const bottom = Math.min(r.bottom, r.top + 220); // show the panel heading + first rows
+  if (bottom > limit) window.scrollBy(0, Math.ceil(bottom - limit));
 }

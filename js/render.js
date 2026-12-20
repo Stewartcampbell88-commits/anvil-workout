@@ -161,11 +161,11 @@ function render(){
     ? `<div class="days">${program.days.map((d,i)=>`<button class="${i===state.dayIndex && !state.mobile?"on":""}" data-act="day" data-d="${i}">${esc(d.label)}</button>`).join("")}${program.id === "anvil" ? `<button class="${state.mobile?"on":""}" data-act="mobility">Mobility</button>` : ""}</div>`
     : "";
 
-  const remove = ui.panel==="remove" ? `<section class="panel"><p class="tiny">This session</p>${
+  const remove = ui.panel==="remove" ? `<section class="panel" data-list-panel="remove"><p class="tiny">This session</p>${
     state.exercises.map(ex=>`<div class="rm"><span style="font-size:.875rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ex.name)}</span><span style="display:flex;gap:.25rem;flex-shrink:0"><button data-act="edit-ex" data-i="${state.exercises.indexOf(ex)}" aria-label="Edit ${esc(ex.name)}">Edit</button><button data-act="remove" data-id="${esc(ex.id)}" data-name="${esc(ex.name)}">Remove</button></span></div>`).join("")
   }</section>` : "";
 
-  const add = ui.panel==="add" ? `<section class="panel"><p class="tiny">Add a lift</p>${
+  const add = ui.panel==="add" ? `<section class="panel" data-list-panel="add"><p class="tiny">Add a lift</p>${
     LIBRARY.map(group => {
       const lifts = group.lifts.filter(l => !inSession.has(l.id));
       if (!lifts.length) return "";
@@ -184,7 +184,7 @@ function render(){
   }</section>` : "";
 
   const volPct = Math.round(clampVolume(state.soundVolume) * 100);
-  const settingsTab = ["program","sound","history","progress","backup","about"].includes(ui.settingsTab) ? ui.settingsTab : "program";
+  const settingsTab = ["program","sound","history","progress","guide","backup","about"].includes(ui.settingsTab) ? ui.settingsTab : "program";
   ui.settingsTab = settingsTab;
   let settingsDetail = "";
   if (settingsTab === "program") {
@@ -285,6 +285,8 @@ function render(){
         ${walks.length ? statRow([{ lab:"Total", val:String(Math.round(walkTotal)) }, { lab:"Walks", val:String(wk.bars.reduce((a, b) => a + b.n, 0)) }, { lab:"Avg/wk", val:fmtNum(walkTotal / wk.bars.length) }]) : ""}
         ${walks.length ? walkChart : `<p class="chart-empty">No walks yet — use the Walk tab.</p>`}
       </section>`;
+  } else if (settingsTab === "guide") {
+    settingsDetail = renderHowToGuide();
   } else if (settingsTab === "backup") {
     settingsDetail = `${ANVIL_PREVIEW ? `<section class="panel"><p class="tiny">Preview</p>
         <p class="note" style="margin-top:.5rem">This is a test copy of ANVIL. It keeps its own data, never syncs to the Google Sheet, and never changes your real app.</p>
@@ -330,6 +332,7 @@ ${restorePinField(".6rem")}
     ["sound","Sound"],
     ["history","Session log"],
     ["progress","Progress"],
+    ["guide","How-to"],
     ["backup","Backup"],
     ["about","About"],
   ].map(([tab,label]) => `<button type="button" data-act="settings-tab" data-tab="${tab}" class="${settingsTab===tab?"on":""}">${label}</button>`).join("");
@@ -450,7 +453,7 @@ ${restorePinField(".5rem")}
       <button class="primary" id="log-session" data-act="log">${state.mobile ? "Log mobility" : "Log session"}</button>
       <button data-act="reset">${I.reset} Reset</button>
     </div>
-    <p class="foot">Tap the big number to complete that set (tap again clears). “Each side” lifts: first tap = side 1 done → short Switch sides countdown; tap again after side 2 to log the set (switch time in ✏️ Edit, 0 = off). − / + dial that set’s reps — going below the target marks it failed (red). Leave a lift blank or skip — it won’t count. Weight − can go negative (assist kg; less assist = progress). Last set AMRAP on most lifts — hit target+2 (or more) to add 2.5kg next time. Timed holds and early heave stages skip AMRAP. Ember / Anvil / Titan: 3 clean at a rung climbs 6→8→10→12, then 3×6 +2.5kg (plank waves 20→30→20s, no kg) — AMRAP load bump skips the wave climb that session. Heaves ladder: hang → feet assist → negatives → full (auto-graduate after wave). ANVIL Cossack ladder: supported → short → full depth → goblet (auto-graduate after wave; kg on final). Titan plate bench: 3 clean at 3×12 @ ≥10kg → barbell 3×6 @ 20kg (AMRAP at 12 @ ≥10kg also graduates). Other programs: 3 clean → +2 reps (or +2.5 kg at cap). 3 short sessions → reset week (drop kg first if loaded).</p>`;
+  `;
 
   const wsec = clockElapsedSec();
   const wclock = wsec == null ? "" : ` · <span data-wclock aria-label="Workout time">${fmtClock(wsec)}</span>`;
@@ -629,4 +632,41 @@ function renderRunWhy(){
 function renderRunOnly(){
   const left = runLeftSec();
   document.querySelectorAll("[data-run-time]").forEach(el => { const t = fmtTime(left); if (el.textContent !== t) el.textContent = t; el.classList.toggle("warn", left <= 3); });
+}
+
+/** v65 follow-up: the workout screen's bottom instruction paragraph moved into Settings → How-to (same rules, split into short sections). */
+function renderHowToGuide(){
+  const sec = (title, items) => `<section class="panel guide-sec" data-guide-sec><p class="tiny">${title}</p><ul class="guide-list">${items.map(t => `<li>${t}</li>`).join("")}</ul></section>`;
+  return `<div class="guide" data-guide>
+    ${sec("Logging sets", [
+      "Tap the big number to complete that set (tap again clears).",
+      "− / + dial that set’s reps — going below the target marks it failed (red).",
+      "Leave a lift blank or skip — it won’t count.",
+    ])}
+    ${sec("“Each side” lifts", [
+      "First tap = side 1 done → short Switch sides countdown.",
+      "Tap again after side 2 to log the set.",
+      "Switch time is in ✏️ Edit (0 = off).",
+    ])}
+    ${sec("Weight", [
+      "Weight − can go negative (assist kg; less assist = progress).",
+    ])}
+    ${sec("AMRAP (last set)", [
+      "Last set AMRAP on most lifts — hit target+2 (or more) to add 2.5kg next time.",
+      "Timed holds and early heave stages skip AMRAP.",
+    ])}
+    ${sec("Progression", [
+      "Ember / Anvil / Titan: 3 clean at a rung climbs 6→8→10→12, then 3×6 +2.5kg (plank waves 20→30→20s, no kg).",
+      "AMRAP load bump skips the wave climb that session.",
+      "Other programs: 3 clean → +2 reps (or +2.5 kg at cap).",
+    ])}
+    ${sec("Ladders", [
+      "Heaves ladder: hang → feet assist → negatives → full (auto-graduate after wave).",
+      "ANVIL Cossack ladder: supported → short → full depth → goblet (auto-graduate after wave; kg on final).",
+      "Titan plate bench: 3 clean at 3×12 @ ≥10kg → barbell 3×6 @ 20kg (AMRAP at 12 @ ≥10kg also graduates).",
+    ])}
+    ${sec("Reset week", [
+      "3 short sessions → reset week (drop kg first if loaded).",
+    ])}
+  </div>`;
 }
