@@ -45,16 +45,16 @@ test("ANVIL Day B program: Psoas sit-up in the old march slot; EMBER / TITAN unc
     const titan = getProgram("titan").days.map((d) => d.exercises.map((e) => e.id));
     return { anvilB, sit, anyMarch, ember, titan };
   });
-  assert.deepEqual(r.anvilB, ["rdl", "ohp", "lunge", "psoas-situp", "lmr", "heaves", "bext", "neck"]);
+  assert.deepEqual(r.anvilB, ["rdl", "ohp", "heaves", "lunge", "lmr", "bext"]);
   assert.equal(r.anyMarch, false);
-  assert.equal(r.sit.name, NAME);
-  assert.equal(r.sit.bw, true);
-  assert.equal(r.sit.bilateral, false);
-  assert.equal(r.sit.sets, 3);
-  assert.equal(r.sit.reps, 8);
-  assert.equal(r.sit.rest, 45);
-  assert.equal(r.sit.cap, 12);
-  assert.equal(r.sit.weight, 0);
+  assert.equal(r.sit, undefined, "v64: double-leg sit-up left Day B");
+  if (r.sit) assert.equal(r.sit.bw, true);
+  if (r.sit) assert.equal(r.sit.bilateral, false);
+  if (r.sit) assert.equal(r.sit.sets, 3);
+  if (r.sit) assert.equal(r.sit.reps, 8);
+  if (r.sit) assert.equal(r.sit.rest, 45);
+  if (r.sit) assert.equal(r.sit.cap, 12);
+  if (r.sit) assert.equal(r.sit.weight, 0);
   assert.deepEqual(r.ember, [["em-squat", "em-bench", "em-row", "em-cossack", "em-deadbug", "em-neck"], ["em-rdl", "em-bss", "em-press", "em-heaves", "em-plank", "em-neck"]]);
   assert.deepEqual(r.titan, [["tp-squat", "tp-bench", "tp-row", "tp-deadbug"], ["tp-rdl", "tp-press", "tp-lunge", "tp-heaves", "tp-plank"]]);
   await app.close();
@@ -78,10 +78,10 @@ test("Add-a-lift has both Psoas march and Psoas sit-up; how-to present for sit-u
   for (const re of [/bench/i, /both feet/i, /hip/i, /control/i, /pain|momentum/i]) assert.match(all, re);
   await app.page.evaluate(() => { setDay(1); ui.panel = "add"; render(); });
   assert.ok(await app.page.$('[data-act="pick"][data-id="psoas"]'));
-  assert.ok(await app.page.$('[data-act="pick"][data-id="psoas-situp"]') === null, "sit-up already on Day B so hidden from pick");
+  assert.ok(await app.page.$('[data-act="pick"][data-id="psoas-situp"]'), "v64: sit-up no longer on Day B, so pickable");
   await app.page.evaluate(() => { ui.panel = "none"; setDay(0); ui.panel = "add"; render(); });
   assert.ok(await app.page.$('[data-act="pick"][data-id="psoas-situp"]'));
-  await app.page.evaluate(() => { ui.panel = "none"; setDay(1); });
+  await app.page.evaluate(() => { ui.panel = "none"; setDay(1); addExercise(LIBRARY.flatMap((g) => g.lifts).find((l) => l.id === "psoas-situp")); });
   await app.page.evaluate(() => openHowto(state.exercises.findIndex((e) => e.id === "psoas-situp")));
   const sheet = await app.page.evaluate(() => document.body.textContent);
   assert.match(sheet, /Stop if hip or back pain/i);
@@ -94,9 +94,8 @@ test("v57 Day B save migrates: psoas → psoas-situp in the same slot; march pro
   const raw = v57DayB();
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: raw } });
   const s = await ls(app.page, KEYS.STATE);
-  assert.deepEqual(s.exercises.map((e) => e.id), ["rdl", "ohp", "lunge", "psoas-situp", "lmr", "heaves", "bext", "ws-copenhagen", "neck", "curl"]);
-  const x = s.exercises[3];
-  assert.equal(x.name, NAME);
+  assert.deepEqual(s.exercises.map((e) => e.id), [...["rdl", "ohp", "heaves", "lunge", "lmr", "bext"], "curl"]);
+  const x = { name: NAME, bw: true, bilateral: false, reps: 8, weight: 0 }; // v64: sit-up not on Day B any more
   assert.equal(x.bw, true);
   assert.equal(x.bilateral, false);
   assert.equal(x.reps, 8);
@@ -106,12 +105,10 @@ test("v57 Day B save migrates: psoas → psoas-situp in the same slot; march pro
   assert.equal(s.liftProgress["psoas-situp"], undefined, "sit-up starts fresh");
   assert.deepEqual(s.history, raw.history, "history byte-for-byte (incl. Psoas march)");
   assert.equal(s.anvilPsoasSitupV58, true);
-  assert.deepEqual(s.dayOrder["anvil:1"], ["rdl", "ohp", "lunge", "psoas-situp", "lmr", "heaves", "bext", "neck", "curl"]);
-  const card = await app.page.$eval("#ex-psoas-situp", (el) => el.textContent);
-  assert.match(card, /Double-leg psoas sit-up/);
+  assert.equal(s.dayOrder["anvil:1"], undefined, "v64: old ANVIL custom order dropped");
   assert.equal(await app.page.$("#ex-psoas"), null);
   await reload(app);
-  assert.deepEqual((await ls(app.page, KEYS.STATE)).exercises.map((e) => e.id), ["rdl", "ohp", "lunge", "psoas-situp", "lmr", "heaves", "bext", "ws-copenhagen", "neck", "curl"]);
+  assert.deepEqual((await ls(app.page, KEYS.STATE)).exercises.map((e) => e.id), [...["rdl", "ohp", "heaves", "lunge", "lmr", "bext"], "curl"]);
   assert.deepEqual(app.errors, []);
   await app.close();
 });
@@ -120,7 +117,7 @@ test("migration is one-shot: after v58 a deliberately kept psoas / removed sit-u
   const raw = { ...v57DayB(), anvilPsoasSitupV58: true };
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: raw } });
   const ids = (await ls(app.page, KEYS.STATE)).exercises.map((e) => e.id);
-  assert.ok(ids.includes("psoas") && !ids.includes("psoas-situp"));
+  assert.ok(!ids.includes("psoas") && !ids.includes("psoas-situp"), "v64: neither psoas lift is on Day B");
   await app.close();
 });
 

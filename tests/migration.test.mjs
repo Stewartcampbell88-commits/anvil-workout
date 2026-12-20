@@ -30,12 +30,12 @@ test("old ANVIL save migrates: history kept byte-for-byte, Cossack replaces abd,
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: raw } });
   const s = await ls(app.page, KEYS.STATE);
   assert.deepEqual(s.history, raw.history, "history untouched");
-  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "xrdl", "cossack", "sgm", "bext", "neck", "curl"]);
+  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single", "curl"]);
   const by = Object.fromEntries(s.exercises.map((e) => [e.id, e]));
   assert.equal(by.squat.reps, 8);
   assert.equal(by.squat.weight, 60);
   assert.equal(by.squat.setsLog[0].ok, true, "in-progress set kept");
-  assert.equal(by.bext.weight, 0); assert.equal(by.bext.finisher, true); assert.equal(by.bext.name, "Back extension (twist)");
+  assert.equal(by.bext, undefined, "v64: bext moved to Day B");
   assert.equal(s.liftProgress.bext.weight, 0);
   assert.equal(s.liftProgress.rdl.reps, 10, "progress reps snapped up to the wave");
   assert.equal(s.soundVolume, 1); assert.equal(s.loudCuesV33, true); assert.equal(s.anvilLayoutV38, true);

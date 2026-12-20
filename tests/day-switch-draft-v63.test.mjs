@@ -100,15 +100,15 @@ test("a draft stays in step with progress logged elsewhere (shared lift ids) and
   assert.equal(r.bench, true);
   assert.equal(r.sq, r.prog, "draft picks up the newer squat target");
   assert.ok(r.sq > r.sqBefore);
-  // ANVIL Day B draft with the special ticked survives a round trip
+  // ANVIL Day B draft (v64: no Weekly special slot any more) survives a round trip
   const w = await app.page.evaluate(() => {
     setProgram("anvil", 1);
-    const i = state.exercises.findIndex((e) => isWeeklySpecial(e)); markSet(i, 0);
+    const i = state.exercises.findIndex((e) => e.id === "lmr"); markSet(i, 0);
     setDay(0); setDay(1);
-    const sp = state.exercises.find((e) => isWeeklySpecial(e));
+    const sp = state.exercises.find((e) => e.id === "lmr");
     return [state.exercises.filter((e) => isWeeklySpecial(e)).length, sp.setsLog.some((s) => s.ok || s.half)];
   });
-  assert.deepEqual(w, [1, true]);
+  assert.deepEqual(w, [0, true]);
   assert.deepEqual(app.errors, []);
   await app.close();
 });

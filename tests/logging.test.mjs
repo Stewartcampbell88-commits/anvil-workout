@@ -45,7 +45,7 @@ test("rep box below target marks a miss; tapping again clears but keeps adjusted
 });
 
 test("reps can't go below 0 or above the lift's cap", async () => {
-  const sgm = await app.page.evaluate(() => state.exercises.findIndex((e) => e.id === "sgm"));
+  const sgm = await app.page.evaluate(() => { setDay(1); return state.exercises.findIndex((e) => e.id === "lunge"); });
   for (let i = 0; i < 10; i++) await app.page.evaluate((ei) => bumpSetReps(ei, 0, 1), sgm);
   assert.equal((await setLog(sgm))[0].reps, 12);
   for (let i = 0; i < 20; i++) await app.page.evaluate((ei) => bumpSetReps(ei, 0, -1), sgm);

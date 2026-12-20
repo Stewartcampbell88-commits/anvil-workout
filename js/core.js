@@ -7,7 +7,7 @@ const ANVIL_PREVIEW = /\/(anvil-)?preview\//.test(location.pathname);
 const PREVIEW_PREFIX = "anvil-preview:";
 function K(key){ return ANVIL_PREVIEW ? PREVIEW_PREFIX + key : key; }
 const STORAGE = K("anvil_app_v3");
-const APP_VERSION = "anvil-v63";
+const APP_VERSION = "anvil-v65";
 const CUE_LOUDNESS = 2.4;
 const CUE_MAX_GAIN = 0.95;
 const SET_OPTS = [1,2,3,4,5];
@@ -109,6 +109,7 @@ function usesAmrap(ex){
   if (isWeeklySpecial(ex)) return false;
   if (isPlankSeconds(ex)) return false;
   if (ex.finisher) return false;
+  if (isNoAutoKg(ex)) return false;
   if (isHeaveLadder(ex) && (ex.levelIndex ?? 0) < HEAVE_STAGES.length - 1) return false;
   if (isCossackLadder(ex) && (ex.levelIndex ?? 0) < COSSACK_STAGES.length - 1) return false;
   return true;
@@ -273,6 +274,15 @@ function normalizeWaveTargets(){
 /** v60 ANVIL Day B: double-leg psoas sit-up (both feet hooked, one set = both legs, no switch-sides). Id stays psoas-situp. */
 const PSOAS_DOUBLE_NAME = "Double-leg psoas sit-up";
 const PSOAS_DOUBLE_NOTE = "Lie on a bench or floor. Hook both feet (under a bar, KB, strap or partner). Knees slightly bent. Sit up by flexing at the hips, keep the back long; lower with control.";
+/** v64 ANVIL 6-lift split: new Day A lifts + Back extension without the twist. */
+const SEATED_BAR_RDL_NAME = "Seated Barbell RDL (Resistance band)";
+const SEATED_BAR_RDL_NOTE = "Sit on a bench, barbell on your thighs, resistance band anchored in front pulling the bar forward. Hinge forward slowly against the band, flat back, then sit tall. Stretch + strength through the range. Bar stays 20 kg — progress by a stronger band, never more bar weight.";
+const PSOAS_SINGLE_NAME = "Seated Single-Leg Psoas Sit-Up";
+const PSOAS_SINGLE_NOTE = "Sit tall on a bench. Hug one knee to your chest, let the other leg hang (or hook that foot). Lean back slightly, then sit up tall by flexing the hanging hip — psoas does the work. Lower with control. Each side.";
+const BEXT_NOTE = "Hips on the pad edge, feet locked in. Lower slowly by hinging at the hips, rise to a straight line — not past it. No twist. Bodyweight, no kg.";
+/** Lifts whose kg never changes by itself (no wave / AMRAP kg bump, no ROM bump question). Manual kg stepper still works. */
+const NO_AUTO_KG_IDS = new Set(["seated-bar-rdl"]);
+function isNoAutoKg(ex){ const id = (ex && typeof ex === "object") ? ex.id : ex; return NO_AUTO_KG_IDS.has(id) || !!(ex && typeof ex === "object" && ex.noAutoKg); }
 function bb(id,name,sets,reps,rest,block,extra={}) {
   return {id,name,sets,reps,rest,weight: extra.weight ?? 20, block, ...extra};
 }
@@ -281,29 +291,26 @@ function bw(id,name,sets,reps,rest,block,extra={}) {
 }
 
 const PROGRAMS = [
-  {id:"anvil", name:"ANVIL", blurb:"2× week A/B. Wave 6→8→10→12 then +2.5kg. Cossack ladder on A; heaves on B.", days:[
+  {id:"anvil", name:"ANVIL", blurb:"2× week A/B · 6 fixed lifts a day. Wave 6→8→10→12 then +2.5kg. Cossack ladder on A; heaves on B.", days:[
+    // v64: fixed 6-lift A/B split (no supersets, no rolling slots, no weekly special).
     {label:"A", exercises:[
       bb("squat","Squat",3,8,120,"Day A"),
       bb("bench","Bench Press",3,8,120,"Day A"),
       bb("row","Bent over row",3,8,90,"Day A"),
-      bb("xrdl","Crossed-leg straight-leg forward fold / RDL",3,6,75,"Day A",{weight:5,bilateral:true,note:"Cross one leg in front, legs straight (soft knees), hinge to a flat-back fold. Reps per side — switch the cross. Bodyweight or light dumbbell."}),
       bw("cossack", COSSACK_STAGES[0].name, 3, COSSACK_STAGES[0].startReps, 45, "Day A", {
         bilateral:true, cossackLadder:true, levels: COSSACK_STAGES.map(s=>s.name), levelIndex:0,
         note: COSSACK_STAGES[0].note
       }),
-      bb("sgm","Seated good morning",3,8,90,"Day A",{cap:12,note:"Bar on upper back, sit tall, hinge from the hips. Soft knees."}),
-      bw("bext","Back extension (twist)",3,10,60,"Day A",{finisher:true,note:"Rise, rotate to one side at the top, alternate sides each rep; slow, pause at top. Bodyweight, no kg."}),
-      bw("neck","Neck isometric (4-way)",2,NECK_START,30,"Day A",{finisher:true,neckIso:true,note:NECK_NOTE}),
+      bb("seated-bar-rdl",SEATED_BAR_RDL_NAME,3,10,90,"Day A",{weight:20,noAutoKg:true,note:SEATED_BAR_RDL_NOTE}),
+      bw("psoas-situp-single",PSOAS_SINGLE_NAME,3,8,45,"Day A",{bilateral:true,cap:12,note:PSOAS_SINGLE_NOTE}),
     ]},
     {label:"B", exercises:[
       bb("rdl","RDL",3,8,120,"Day B"),
       bb("ohp","Overhead press",3,8,90,"Day B"),
-      bw("lunge","Bulgarian split squat",3,8,75,"Day B",{cap:12,bilateral:true}),
-      bw("psoas-situp",PSOAS_DOUBLE_NAME,3,8,45,"Day B",{cap:12,bilateral:false,note:PSOAS_DOUBLE_NOTE}),
-      bw("lmr","Landmine rotation",3,8,60,"Day B",{cap:12,bilateral:true}),
       bw("heaves","Heaves",3,6,120,"Day B",{nocap:true,note:"Pull-ups or chin-ups. Clean reps; assist if needed."}),
-      bw("bext","Back extension (twist)",3,10,60,"Day B",{finisher:true,note:"Rise, rotate to one side at the top, alternate sides each rep; slow, pause at top. Bodyweight, no kg."}),
-      bw("neck","Neck isometric (4-way)",2,NECK_START,30,"Day B",{finisher:true,neckIso:true,note:NECK_NOTE}),
+      bw("lunge","Bulgarian split squat",3,8,75,"Day B",{cap:12,bilateral:true}),
+      bw("lmr","Landmine rotation",3,8,60,"Day B",{cap:12,bilateral:true}),
+      bw("bext","Back extension",3,10,60,"Day B",{finisher:true,note:BEXT_NOTE}),
     ]},
   ]},
   {id:"titan", name:"TITAN PROTOCOL", blurb:"Marcus · junior ANVIL. A/B wave 6→8→10→12. Plate bench → bar at 10kg×12.", days:[
@@ -427,7 +434,7 @@ const LIBRARY = [
 
 /** v61 ANVIL Day B "Weekly special": one trial move at a time, 2 Day B sessions each, then the next (loops).
  *  Session ids are "ws-<key>" (logged to history, never progressed); "Keep it" adds <key> as a normal Day B lift. */
-const WS_PROGRAMS = { anvil: 1 }; // programId → day index that carries the slot
+const WS_PROGRAMS = {}; // v64: Weekly special retired from the 6-lift split (kept inert so old saves / backups still load)
 const WS_SESSIONS = 2;
 const WEEKLY_SPECIALS = [
   { key:"copenhagen", def: bw("copenhagen","Copenhagen hold (short lever)",3,15,45,"Day B",{bilateral:true,cap:45,note:"Side plank with your top knee on a bench, bottom leg tucked under. Hips high, body straight. Seconds each side. Progress: mid lever (shin on the bench) → long lever (foot on the bench)."}) },

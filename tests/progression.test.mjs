@@ -132,12 +132,12 @@ test("negative (assist) kg: reset week adds assist (−2.5)", async () => {
 });
 
 test("Back extension (twist): finisher never gains kg, holds at 3×12", async () => {
-  let o = await sess({ id: "bext", patch: { reps: 12, weight: 0, streak: 2 } });
+  let o = await sess({ day: 1, id: "bext", patch: { reps: 12, weight: 0, streak: 2 } });
   assert.deepEqual(W(o), { reps: 12, weight: 0, streak: 0 });
   assert.ok(o.notes.some((n) => /finisher — hold 3×12, no kg/.test(n)));
-  o = await sess({ id: "bext", patch: { reps: 10, weight: 0, streak: 2 } });
+  o = await sess({ day: 1, id: "bext", patch: { reps: 10, weight: 0, streak: 2 } });
   assert.deepEqual(W(o), { reps: 12, weight: 0, streak: 0 });
-  o = await sess({ id: "bext", patch: { reps: 10, weight: 0, streak: 0 }, reps: [10, 10, 14] });
+  o = await sess({ day: 1, id: "bext", patch: { reps: 10, weight: 0, streak: 0 }, reps: [10, 10, 14] });
   assert.equal(o.ex.weight, 0, "no AMRAP kg on the finisher");
   assert.equal(o.hist.lifts[0].amrapReps, undefined);
 });

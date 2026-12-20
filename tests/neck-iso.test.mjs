@@ -19,11 +19,11 @@ const logNeck = (page, secs = null) => page.evaluate((secs) => {
   return { reps: ex.reps, failStreak: ex.failStreak, weight: ex.weight, notes, lift: state.history[0].lifts.find((l) => l.id === ex.id) };
 }, secs);
 
-test("program: last extra on ANVIL A+B and EMBER A+B only; 2 sets × 5 s, bodyweight, no AMRAP, outside the balance chain", async () => {
+test("program: last extra on EMBER A+B only (v64: not on ANVIL days, still Add-a-lift); 2 sets × 5 s, bodyweight, no AMRAP, outside the balance chain", async () => {
   const app = await openApp(srv.url);
   const r = await app.page.evaluate(() => PROGRAMS.map((p) => ({ id: p.id, days: p.days.map((d) => d.exercises.filter((e) => isNeckIso(e)).map((e) => ({ id: e.id, last: d.exercises[d.exercises.length - 1].id === e.id, name: e.name, sets: e.sets, reps: e.reps, bw: e.bw, weight: e.weight, finisher: e.finisher, amrap: usesAmrap(e), secs: isPlankSeconds(e), label: targetLabel(e) }))) })));
   for (const p of r) {
-    if (p.id === "anvil" || p.id === "ember") {
+    if (p.id === "ember") {
       const id = p.id === "anvil" ? "neck" : "em-neck";
       for (const d of p.days) assert.deepEqual(d, [{ id, last: true, name: NAME, sets: 2, reps: 5, bw: true, weight: 0, finisher: true, amrap: false, secs: true, label: "2 × 4-way · 5s each" }]);
     } else for (const d of p.days) assert.deepEqual(d, [], `${p.id} has no neck lift`);
@@ -35,15 +35,15 @@ test("program: last extra on ANVIL A+B and EMBER A+B only; 2 sets × 5 s, bodywe
 
 test("progression: clean session +5 s each time, capped at 20 s and stays there; no kg", async () => {
   const app = await openApp(srv.url);
+  await app.page.evaluate(() => { addExercise({ ...LIBRARY.flatMap((g) => g.lifts).find((l) => l.id === "neck") }); }); // v64: neck is an ANVIL Add-on
   const seen = [];
   for (let i = 0; i < 5; i++) { const r = await logNeck(app.page); seen.push(r.reps); assert.equal(r.weight, 0); }
   assert.deepEqual(seen, [10, 15, 20, 20, 20]);
   const r = await logNeck(app.page);
   assert.ok(r.notes.some((n) => /Neck isometric \(4-way\): max 20s each/.test(n)), r.notes.join(" | "));
   assert.deepEqual(r.lift.sets.map((s) => s.reps), [20, 20]);
-  // Shared across days: Day B picks up the same target
-  await app.page.evaluate(() => setDay(1));
-  assert.equal(await app.page.evaluate(() => state.exercises.find((e) => e.id === "neck").reps), 20);
+  // Progress is stored by id
+  assert.equal((await ls(app.page, KEYS.STATE)).liftProgress.neck.reps, 20);
   assert.equal((await ls(app.page, KEYS.STATE)).liftProgress.neck.reps, 20);
   assert.deepEqual(app.errors, []);
   await app.close();
@@ -51,6 +51,7 @@ test("progression: clean session +5 s each time, capped at 20 s and stays there;
 
 test("short holds: stay at target; 3 short sessions → back 5 s (never below 5 s); a set left blank = incomplete", async () => {
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: stewartState({ dayIndex: 0, liftProgress: { ...anvilProgress(), neck: { reps: 15, weight: 0, streak: 0, failStreak: 0 } } }) } });
+  await app.page.evaluate(() => { addExercise({ ...LIBRARY.flatMap((g) => g.lifts).find((l) => l.id === "neck") }); });
   assert.equal(await app.page.evaluate(() => state.exercises.find((e) => e.id === "neck").reps), 15);
   let r = await logNeck(app.page, 12); assert.deepEqual([r.reps, r.failStreak], [15, 1]);
   r = await logNeck(app.page, 12); assert.deepEqual([r.reps, r.failStreak], [15, 2]);
@@ -81,23 +82,18 @@ const v49DayA = () => stewartState({
   ],
 });
 
-test("v49 ANVIL save migrates: neck added after the programmed lifts (before add-ons); nothing else changes; one-shot", async () => {
+test("v49 ANVIL save migrates straight on to the v64 6-lift layout; history + progress kept; one-shot", async () => {
   const raw = v49DayA();
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: raw } });
   const s = await ls(app.page, KEYS.STATE);
-  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "xrdl", "cossack", "sgm", "bext", "neck", "curl"]);
-  const n = s.exercises[7];
-  assert.deepEqual([n.name, n.sets, n.reps, n.weight, n.neckIso, n.finisher, n.setsLog.length], [NAME, 2, 5, 0, true, true, 2]);
+  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single", "curl"]);
   assert.equal(s.exercises[0].setsLog[0].ok, true, "in-progress squat set kept");
   assert.equal(s.exercises[0].weight, 69);
   assert.deepEqual(s.history, raw.history, "history byte-for-byte");
   for (const [k, v] of Object.entries(raw.liftProgress)) assert.deepEqual(s.liftProgress[k], v, `progress ${k} kept`);
   assert.equal(s.neckIsoV50, true);
-  const card = await app.page.$eval("#ex-neck", (el) => el.textContent);
-  assert.match(card, /Neck isometric \(4-way\)/); assert.match(card, /2 × 4-way · 5s each/); assert.match(card, /5s/);
-  assert.equal(await app.page.$('#ex-neck [data-act="weight"]'), null, "no kg stepper");
   await reload(app);
-  assert.deepEqual((await ls(app.page, KEYS.STATE)).exercises.map((e) => e.id), ["squat", "bench", "row", "xrdl", "cossack", "sgm", "bext", "neck", "curl"]);
+  assert.deepEqual((await ls(app.page, KEYS.STATE)).exercises.map((e) => e.id), ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single", "curl"]);
   assert.deepEqual(app.errors, []);
   await app.close();
   // After v50 a removed neck stays removed
@@ -138,7 +134,7 @@ test("Add-a-lift (Core / extras) + how-to cues incl. stop if pain / dizziness / 
   await app.page.evaluate(() => { const l = LIBRARY.flatMap((g) => g.lifts).find((x) => x.id === "neck"); addExercise({ ...l }); ui.panel = "none"; render(); });
   await reload(app);
   assert.equal(await app.page.evaluate(() => targetLabel(state.exercises.find((e) => e.id === "neck"))), "2 × 4-way · 5s each");
-  await app.page.evaluate(() => setProgram("anvil", 0));
+  await app.page.evaluate(() => { setProgram("anvil", 0); const l = LIBRARY.flatMap((g) => g.lifts).find((x) => x.id === "neck"); addExercise({ ...l }); });
   const h = await app.page.evaluate(() => { const ex = state.exercises.find((e) => e.id === "neck"); return { key: howtoKey(ex), em: howtoKey({ id: "em-neck" }), g: HOWTO[howtoKey(ex)] }; });
   assert.deepEqual([h.key, h.em, h.g.anim], ["neck", "neck", "neckiso"]);
   const all = h.g.cues.join(" ");

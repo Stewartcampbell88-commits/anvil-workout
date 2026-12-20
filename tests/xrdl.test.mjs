@@ -30,9 +30,10 @@ const v48DayA = () => slrdlHist(stewartState({
   liftProgress: { ...anvilProgress(), slrdl: { reps: 6, weight: 7.5, streak: 1, failStreak: 0 } },
 }));
 
-test("ANVIL Day A program: new lift sits in Single-leg RDL's slot; kg stepper, per side, light start", async () => {
+test("v64: xrdl left ANVIL Day A (6-lift split); still an Add-a-lift move (kg stepper, per side, light start)", async () => {
   const app = await openApp(srv.url);
-  const r = await app.page.evaluate(() => getProgram("anvil").days[0].exercises.find((e) => e.id === "xrdl"));
+  assert.equal(await app.page.evaluate(() => getProgram("anvil").days.some((d) => d.exercises.some((e) => e.id === "xrdl"))), false);
+  const r = await app.page.evaluate(() => LIBRARY.flatMap((g) => g.lifts).find((l) => l.id === "xrdl"));
   assert.equal(r.name, "Crossed-leg straight-leg forward fold / RDL");
   assert.equal(r.bw, undefined, "kg stepper (not bodyweight-only)");
   assert.equal(r.bilateral, true); assert.equal(r.weight, 5); assert.equal(r.sets, 3); assert.equal(r.reps, 6);
@@ -45,20 +46,16 @@ test("v48 Day A save migrates: slrdl → xrdl in the same slot, everything else 
   const raw = v48DayA();
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: raw } });
   const s = await ls(app.page, KEYS.STATE);
-  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "xrdl", "cossack", "sgm", "bext", "neck", "curl"]);
-  const x = s.exercises[3];
-  assert.equal(x.name, NAME); assert.equal(x.weight, 5); assert.equal(x.reps, 6); assert.equal(x.bilateral, true);
+  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single", "curl"]);
   assert.equal(s.exercises[0].setsLog[0].ok, true, "in-progress squat set kept");
   assert.equal(s.exercises[0].weight, 69);
   assert.deepEqual(s.liftProgress.slrdl, raw.liftProgress.slrdl, "old Single-leg RDL progress kept");
   assert.deepEqual(s.history, raw.history, "history byte-for-byte (incl. Single-leg RDL)");
   assert.equal(s.anvilXrdlV49, true);
-  const card = await app.page.$eval("#ex-xrdl", (el) => el.textContent);
-  assert.match(card, /Crossed-leg straight-leg forward fold \/ RDL/);
   assert.equal(await app.page.$("#ex-slrdl"), null);
   // Stable on reload
   await reload(app);
-  assert.deepEqual((await ls(app.page, KEYS.STATE)).exercises.map((e) => e.id), ["squat", "bench", "row", "xrdl", "cossack", "sgm", "bext", "neck", "curl"]);
+  assert.deepEqual((await ls(app.page, KEYS.STATE)).exercises.map((e) => e.id), ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single", "curl"]);
   // Old slrdl history still renders in Progress / Session log
   await app.page.evaluate(() => { ui.panel = "settings"; ui.settingsTab = "progress"; render(); ui.settingsTab = "history"; render(); });
   assert.deepEqual(app.errors, []);
@@ -69,7 +66,7 @@ test("migration is one-shot: after v49 a deliberately kept slrdl / removed xrdl 
   const raw = { ...v48DayA(), anvilXrdlV49: true };
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: raw } });
   const ids = (await ls(app.page, KEYS.STATE)).exercises.map((e) => e.id);
-  assert.ok(ids.includes("slrdl") && !ids.includes("xrdl"));
+  assert.ok(!ids.includes("slrdl") && !ids.includes("xrdl"), "v64 layout has neither");
   await app.close();
 });
 
@@ -78,7 +75,7 @@ test("Stewart on Day B: switching to Day A shows the new lift; slrdl progress su
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: raw } });
   await app.page.evaluate(() => setDay(0));
   const s = await ls(app.page, KEYS.STATE);
-  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "xrdl", "cossack", "sgm", "bext", "neck"]);
+  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single"]);
   assert.deepEqual(s.liftProgress.slrdl, { reps: 8, weight: 10, streak: 0, failStreak: 0 });
   assert.equal(s.history.length, raw.history.length);
   assert.deepEqual(app.errors, []);
@@ -102,7 +99,7 @@ test("in the Add-a-lift list (Squat / hinge) and has a how-to with cues + flat-b
   // Visible in the add panel when not in the session (e.g. on Day B)
   await app.page.evaluate(() => { setDay(1); ui.panel = "add"; render(); });
   assert.ok(await app.page.$('[data-act="pick"][data-id="xrdl"]'));
-  await app.page.evaluate(() => { ui.panel = "none"; setDay(0); });
+  await app.page.evaluate(() => { ui.panel = "none"; setDay(0); addExercise(LIBRARY.flatMap((g) => g.lifts).find((l) => l.id === "xrdl")); render(); });
   const h = await app.page.evaluate(() => { const ex = state.exercises.find((e) => e.id === "xrdl"); return { key: howtoKey(ex), g: HOWTO[howtoKey(ex)] }; });
   assert.equal(h.key, "xrdl");
   const all = h.g.cues.join(" ");

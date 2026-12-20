@@ -135,6 +135,7 @@ test("edited range snaps target reps onto the new rungs; 1.25 kg microplates wor
 test("neck isometric: edit seconds step + max (no kg fields); progression follows them", async () => {
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: dayA() } });
   const p = app.page;
+  await p.evaluate(() => { addExercise({ ...LIBRARY.flatMap((g) => g.lifts).find((l) => l.id === "neck") }); render(); }); // v64: neck is an ANVIL Add-on
   await p.click('#ex-neck [data-act="edit-ex"]');
   const txt = await p.$eval('[aria-label="Edit exercise"]', (el) => el.textContent);
   assert.match(txt, /Increase per clean session/); assert.match(txt, /Maximum hold/);
@@ -144,7 +145,7 @@ test("neck isometric: edit seconds step + max (no kg fields); progression follow
   await p.click('[data-act="edit-save"]');
   assert.deepEqual((await ls(p, KEYS.STATE)).exerciseEdits.anvil.neck, { secStep: 4, secMax: 10 });
   const seen = [];
-  for (let i = 0; i < 3; i++) { seen.push((await logLift(p, "neck")).reps); await p.evaluate(() => setDay(0)); }
+  for (let i = 0; i < 3; i++) { seen.push((await logLift(p, "neck")).reps); await p.evaluate(() => { setDay(0); if (!state.exercises.some((e) => e.id === "neck")) addExercise({ ...LIBRARY.flatMap((g) => g.lifts).find((l) => l.id === "neck") }); render(); }); }
   assert.deepEqual(seen, [9, 10, 10]);
   assert.match(await p.$eval("#ex-neck", (el) => el.textContent), /Max 10s/);
   await app.close();

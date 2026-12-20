@@ -33,16 +33,16 @@ const v59DayB = () => hist(stewartState({
   dayOrder: { "anvil:1": ["rdl", "psoas-situp", "ohp", "lunge", "lmr", "heaves", "bext", "neck"] },
 }));
 
-test("ANVIL Day B program: Double-leg psoas sit-up in the same slot, not each side", async () => {
+test("v64: Double-leg psoas sit-up left ANVIL Day B (6-lift split) but stays in Add-a-lift, not each side", async () => {
   const app = await openApp(srv.url);
   const r = await app.page.evaluate(() => {
     const d = getProgram("anvil").days[1].exercises;
-    const x = d.find((e) => e.id === "psoas-situp");
+    const x = LIBRARY.flatMap((g) => g.lifts).find((e) => e.id === "psoas-situp");
     return { ids: d.map((e) => e.id), x, sw: switchSecFor(x), howto: HOWTO[howtoKey(x)] };
   });
-  assert.deepEqual(r.ids, ["rdl", "ohp", "lunge", "psoas-situp", "lmr", "heaves", "bext", "neck"]);
+  assert.deepEqual(r.ids, ["rdl", "ohp", "heaves", "lunge", "lmr", "bext"]);
   assert.equal(r.x.name, DOUBLE); assert.equal(r.x.note, DOUBLE_NOTE); assert.equal(r.x.bilateral, false);
-  assert.deepEqual([r.x.sets, r.x.reps, r.x.cap, r.x.rest, r.x.weight, r.x.block], [3, 8, 12, 45, 0, "Day B"]);
+  assert.deepEqual([r.x.sets, r.x.reps, r.x.cap, r.x.rest, r.x.weight], [3, 8, 12, 45, 0]);
   assert.equal(r.sw, 0, "no switch-sides countdown");
   assert.match(r.howto.cues.join(" "), /both feet/i);
   await app.close();
@@ -59,9 +59,9 @@ test("Add-a-lift lists Double-leg psoas sit-up AND single-leg Psoas sit-up (each
   assert.equal(lib.single.name, "Psoas sit-up"); assert.equal(lib.single.bilateral, true); assert.equal(lib.single.note, OLD_NOTE);
   assert.equal(lib.march.name, "Psoas march");
   assert.match(lib.hs.cues.join(" "), /hugged knee/i);
-  // On Day A (neither is programmed) both sit-ups + march are pickable; on Day B the single-leg one still is
+  // v64: single-leg is on Day A; on Day B both sit-ups + march are pickable
   await app.page.evaluate(() => { setDay(0); ui.panel = "add"; render(); });
-  for (const id of ["psoas-situp", "psoas-situp-single", "psoas"]) assert.ok(await app.page.$(`[data-act="pick"][data-id="${id}"]`), id);
+  for (const id of ["psoas-situp", "psoas"]) assert.ok(await app.page.$(`[data-act="pick"][data-id="${id}"]`), id);
   await app.page.evaluate(() => { ui.panel = "none"; setDay(1); ui.panel = "add"; render(); });
   assert.ok(await app.page.$('[data-act="pick"][data-id="psoas-situp-single"]'));
   // Adding the single-leg one runs each side (switch-sides on)
@@ -75,28 +75,28 @@ test("v59 save migrates: same lift becomes double-leg; progress, history, order 
   const raw = v59DayB();
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: raw } });
   let s = await ls(app.page, KEYS.STATE);
-  const ids = ["rdl", "psoas-situp", "ohp", "lunge", "lmr", "heaves", "bext", "ws-copenhagen", "neck"]; // v61 weekly special slot before neck
+  const ids = [...["rdl", "ohp", "heaves", "lunge", "lmr", "bext"], "psoas-situp"]; // v64: mid-session double-leg sit-up stays until this session is logged
   assert.deepEqual(s.exercises.map((e) => e.id), ids);
-  const x = s.exercises[1];
+  const x = s.exercises.find((e) => e.id === "psoas-situp");
   assert.equal(x.name, DOUBLE); assert.equal(x.note, DOUBLE_NOTE); assert.equal(x.bilateral, false);
   assert.deepEqual([x.reps, x.streak], [10, 2]);
   assert.equal(x.setsLog[0].ok, true, "logged set kept");
   assert.equal(x.setsLog[1].half, undefined, "half-tick cleared (no sides any more)");
   assert.deepEqual(s.liftProgress["psoas-situp"], raw.liftProgress["psoas-situp"]);
   assert.deepEqual(s.history, raw.history);
-  assert.deepEqual(s.dayOrder, raw.dayOrder);
+  assert.equal(s.dayOrder["anvil:1"], undefined, "v64: old ANVIL custom order dropped");
   assert.equal(s.anvilPsoasDoubleV60, true);
   assert.match(await app.page.$eval("#ex-psoas-situp", (el) => el.textContent), /Double-leg psoas sit-up/);
   await reload(app); await reload(app);
   s = await ls(app.page, KEYS.STATE);
   assert.deepEqual(s.exercises.map((e) => e.id), ids);
-  assert.equal(s.exercises[1].name, DOUBLE);
+  assert.equal(s.exercises.find((e) => e.id === "psoas-situp").name, DOUBLE);
   assert.deepEqual(app.errors, []);
   await app.close();
   // One-shot: once flagged, a user's own rename is left alone
   const raw2 = v59DayB(); raw2.anvilPsoasDoubleV60 = true;
   const app2 = await openApp(srv.url, { storage: { [KEYS.STATE]: raw2 } });
-  assert.equal((await ls(app2.page, KEYS.STATE)).exercises[1].name, "Psoas sit-up");
+  assert.equal((await ls(app2.page, KEYS.STATE)).exercises.find((e) => e.id === "psoas-situp").name, "Psoas sit-up");
   await app2.close();
 });
 

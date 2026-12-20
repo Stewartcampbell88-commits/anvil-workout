@@ -39,7 +39,7 @@ test("EMBER program: Cossack ladder after row on A, Bulgarian split squat after 
   assert.deepEqual(r.b, ["em-rdl", "em-bss", "em-press", "em-heaves", "em-plank", "em-neck"]);
   assert.equal(r.c.name, "Supported lateral squat"); assert.equal(r.c.cossackLadder, true); assert.equal(r.c.bilateral, true); assert.equal(r.c.levelIndex, 0); assert.equal(r.c.weight, 0);
   assert.equal(r.s.name, "Bulgarian split squat"); assert.deepEqual([r.s.sets, r.s.reps, r.s.weight, r.s.bw, r.s.bilateral], [3, 6, 0, true, true]);
-  assert.deepEqual(r.anvil[0], ["squat", "bench", "row", "xrdl", "cossack", "sgm", "bext", "neck"]);
+  assert.deepEqual(r.anvil, [["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single"], ["rdl", "ohp", "heaves", "lunge", "lmr", "bext"]]);
   assert.deepEqual(r.titan, [["tp-squat", "tp-bench", "tp-row", "tp-deadbug"], ["tp-rdl", "tp-press", "tp-lunge", "tp-heaves", "tp-plank"]]);
   assert.deepEqual([r.hc, r.hs], ["cossack", "lunge"]);
   assert.deepEqual(r.chain, [null, null], "new lifts are outside the EMBER balance chain");

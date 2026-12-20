@@ -8,13 +8,12 @@ after(async () => { await app?.close(); srv?.server.close(); await closeBrowser(
 
 const days = (pid) => app.page.evaluate((pid) => getProgram(pid).days.map((d) => ({ label: d.label, ids: d.exercises.map((e) => e.id), names: d.exercises.map((e) => e.name) })), pid);
 
-test("ANVIL Day A / Day B lists (Back extension (twist) then Neck isometric extra on both)", async () => {
+test("ANVIL Day A / Day B lists (v64: fixed 6-lift split)", async () => {
   const d = await days("anvil");
   assert.deepEqual(d.map((x) => x.label), ["A", "B"]);
-  assert.deepEqual(d[0].ids, ["squat", "bench", "row", "xrdl", "cossack", "sgm", "bext", "neck"]);
-  assert.deepEqual(d[1].ids, ["rdl", "ohp", "lunge", "psoas-situp", "lmr", "heaves", "bext", "neck"]);
-  assert.equal(d[0].names[6], "Back extension (twist)");
-  assert.equal(d[1].names[6], "Back extension (twist)");
+  assert.deepEqual(d[0].ids, ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single"]);
+  assert.deepEqual(d[1].ids, ["rdl", "ohp", "heaves", "lunge", "lmr", "bext"]);
+  assert.equal(d[1].names[5], "Back extension");
 });
 
 test("EMBER Day A / Day B lists", async () => {
@@ -29,14 +28,15 @@ test("TITAN Day A / Day B lists", async () => {
   assert.deepEqual(d[1].ids, ["tp-rdl", "tp-press", "tp-lunge", "tp-heaves", "tp-plank"]);
 });
 
-test("Back extension (twist) is a bodyweight finisher with 0 kg and no AMRAP", async () => {
-  const r = await app.page.evaluate(() => getProgram("anvil").days.map((d) => { const e = d.exercises.find((x) => x.id === "bext"); return { bw: e.bw, finisher: e.finisher, weight: e.weight, amrap: usesAmrap(e) }; }));
+test("Back extension is a bodyweight finisher with 0 kg and no AMRAP", async () => {
+  const r = await app.page.evaluate(() => getProgram("anvil").days.map((d) => { const e = d.exercises.find((x) => x.id === "bext"); return e ? { bw: e.bw, finisher: e.finisher, weight: e.weight, amrap: usesAmrap(e) } : null; }).filter(Boolean));
+  assert.equal(r.length, 1, "v64: bext only on Day B");
   for (const e of r) assert.deepEqual(e, { bw: true, finisher: true, weight: 0, amrap: false });
 });
 
 test("fresh install opens ANVIL Day A and renders every lift card with no page errors", async () => {
   const ids = await app.page.$$eval("article.card", (els) => els.map((e) => e.id));
-  assert.deepEqual(ids, ["ex-squat", "ex-bench", "ex-row", "ex-xrdl", "ex-cossack", "ex-sgm", "ex-bext", "ex-neck"]);
+  assert.deepEqual(ids, ["ex-squat", "ex-bench", "ex-row", "ex-cossack", "ex-seated-bar-rdl", "ex-psoas-situp-single"]);
   assert.deepEqual(app.errors, []);
 });
 

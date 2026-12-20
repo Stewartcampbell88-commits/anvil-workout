@@ -183,6 +183,8 @@ function dayWithDraft(pid, day, progress){
     let src = byId.get(d.id);
     if (!src) {
       if (isWeeklySpecial(d)) continue; // the special rotated meanwhile
+      // v64: on ANVIL a programmed lift that's no longer on this day (old layout) doesn't come back from a parked draft — only Add-ons do
+      if (pid === "anvil" && d.block !== "Add-on") continue;
       const h = hydrate([d]);
       if (!h) continue;
       src = applyProgress(h, progress || {}, pid)[0];
@@ -230,7 +232,7 @@ function setDay(dayIndex, opts = {}){
 /** v57: at = insert index (0 = Top, length/undefined = End). Order is remembered per program + day. */
 function addExercise(def, at){
   if (state.exercises.some(e => e.id === def.id)) return false;
-  const ex = applyEdits(toExercise({...def, block: def.block || "Add-on"}), state.programId, state.exerciseEdits);
+  const ex = applyProgress([applyEdits(toExercise({...def, block: def.block || "Add-on"}), state.programId, state.exerciseEdits)], state.liftProgress || {}, state.programId, state.exerciseEdits)[0];
   const n = state.exercises.length;
   const i = (typeof at === "number" && Number.isFinite(at)) ? Math.min(Math.max(0, Math.round(at)), n) : n;
   state.exercises = [...state.exercises.slice(0, i), ex, ...state.exercises.slice(i)];
@@ -438,6 +440,12 @@ function logSession(opts = {}){
     }
     lifts.push(liftEntry);
     if (!all) { notes.push(`${ex.name}: incomplete`); return {...ex, setsLog: blankSets(ex.sets)}; }
+    if (isNoAutoKg(ex)) {
+      // v64 Seated Barbell RDL (Resistance band): logged only — kg and reps never change by themselves, so no kg bump,
+      // no ROM bump question and no reset-week drop. Progress is a stronger band; the kg stepper stays manual.
+      if (!dry) notes.push(!all ? `${ex.name}: incomplete` : clean ? `${ex.name}: logged — bar stays ${fmtKg(ex.weight)} kg, progress with a stronger band` : `${ex.name}: logged — bar stays ${fmtKg(ex.weight)} kg`);
+      return {...ex, setsLog: blankSets(ex.sets)};
+    }
     if (!clean && isNeckIso(ex)) {
       // Neck iso: 3 short sessions → drop 5 s (never below 5 s). No kg involved.
       let failStreak = (ex.failStreak||0)+1;

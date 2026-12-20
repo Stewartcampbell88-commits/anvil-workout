@@ -106,6 +106,9 @@ function load(){
       if (seed.finisher) out = {...out, finisher:true, name: seed.name, note: seed.note, block: seed.block, cap: undefined, weight: Math.min(0, Number(out.weight)||0)};
       if (seed.id === "xrdl") out = {...out, bilateral:true, note: seed.note};
       if (seed.neckIso) out = {...out, neckIso:true, name: seed.name, note: seed.note};
+      if (seed.noAutoKg) out = {...out, noAutoKg:true, name: seed.name, note: seed.note};
+      if (program.id === "anvil" && seed.id === "bext") out = {...out, name: seed.name, note: seed.note};
+      if (program.id === "anvil" && seed.id === "psoas-situp-single") out = {...out, name: seed.name, note: seed.note, bilateral: true};
       return out;
     });
     // ANVIL Day A v30: programmed abd → cossack ladder (keep Add-on abd if no seed cossack)
@@ -225,6 +228,23 @@ function load(){
       baseExs = [...ordered, ...extras];
       layoutChanged = true;
     }
+    // v64 ANVIL 6-lift split (one-shot, idempotent): fixed Day A / Day B of 6 lifts. Kept lifts keep their sets / skips and
+    // their progress by id; lifts that left the day drop off (Add-ons stay; a lift mid-session stays until logged).
+    // Old ANVIL custom day orders are dropped so the new order shows; parked ANVIL drafts lose lifts that left the day.
+    let sixLiftChanged = false;
+    let dayDrafts = sanitizeDayDrafts(raw.dayDrafts);
+    if (raw.anvilSixLiftV64 !== true) {
+      sixLiftChanged = true;
+      for (const k of ["anvil:0", "anvil:1"]) {
+        delete dayOrder[k];
+        const d = dayDrafts[k];
+        if (!d) continue;
+        const ids = new Set(seedProgram("anvil", Number(k.split(":")[1])).map(e => e.id));
+        const kept = d.filter(e => ids.has(e.id) || e.block === "Add-on");
+        if (kept.length && hasDraftWork(kept)) dayDrafts[k] = kept; else delete dayDrafts[k];
+      }
+      if (program.id === "anvil") baseExs = sixLiftDayFromSaved(baseExs, seeded);
+    }
     // v61 Weekly special (ANVIL Day B): rotation state starts at move 1, session 1 (one-shot); the slot itself is
     // (re)built from that state on every load, so it is idempotent and never touches progress or the saved order.
     let weeklySpecial = sanitizeWeeklySpecial(raw.weeklySpecial);
@@ -252,7 +272,7 @@ function load(){
       dayOrder,
       weeklySpecial,
       // v63 parked unlogged sessions per program:day (never the day on screen)
-      dayDrafts: (() => { const d = sanitizeDayDrafts(raw.dayDrafts); delete d[`${program.id}:${dayIndex}`]; return d; })(),
+      dayDrafts: (() => { const d = {...dayDrafts}; delete d[`${program.id}:${dayIndex}`]; return d; })(),
       mobile: false,
       altExercises: hydrateMobility(raw.mobility?.exercises, exerciseEdits, mobilityLevels),
     };
@@ -262,13 +282,28 @@ function load(){
       state.exercises = withWeeklySpecial(applyProgress(withKeptSpecials(state.exercises, program.id, dayIndex), liftProgress, program.id, exerciseEdits), program.id, dayIndex);
       if (JSON.stringify(state.exercises.map(e => e.id)) !== before) wsChanged = true;
     }
-    if (wsChanged ||normalizeWaveTargets() || needsCueMigration || layoutChanged || xrdlChanged || neckChanged || psoasSitupChanged || emberSplitChanged || psoasDoubleChanged) save();
+    if (wsChanged ||normalizeWaveTargets() || needsCueMigration || layoutChanged || xrdlChanged || neckChanged || psoasSitupChanged || emberSplitChanged || psoasDoubleChanged || sixLiftChanged) save();
     // Re-open Mobility if the app was closed mid-mobility (ANVIL only)
     if (raw.mobility?.active === true && program.id === "anvil") swapMobility(true);
   } catch (e) {
     rescueSaved(e);
     ui.loadFailed = true;
   }
+}
+/** v64: the saved on-screen ANVIL day → the 6-lift layout. Lifts still on the day take the new definition (bext: new name /
+ *  note) and keep their in-progress sets / skips; Add-ons stay at the end; lifts that left the day drop off (progress kept by
+ *  id) unless they have sets ticked right now, then they stay until this session is logged. */
+function sixLiftDayFromSaved(saved, seeded){
+  const byId = new Map((saved || []).map(e => [e.id, e]));
+  const ids = new Set(seeded.map(e => e.id));
+  const merged = seeded.map(se => {
+    const e = byId.get(se.id);
+    if (!e) return se;
+    const log = Array.isArray(e.setsLog) && e.setsLog.length === se.sets ? e.setsLog : se.setsLog;
+    return {...se, setsLog: log, skipped: !!e.skipped, ...(e.skipped && e.skipReason ? { skipReason: e.skipReason } : {}), ...(e.skipped && e.skipNote ? { skipNote: e.skipNote } : {})};
+  });
+  const extras = (saved || []).filter(e => !ids.has(e.id) && !isWeeklySpecial(e) && (e.block === "Add-on" || hasDraftWork([e])));
+  return [...merged, ...extras];
 }
 /** v57 { "anvil:0": [ids…] } — only string-array values kept. */
 function sanitizeDayOrder(o){
@@ -288,7 +323,7 @@ function saveState(){
     bodyWeightLog: state.bodyWeightLog || [],
     soundVolume: clampVolume(state.soundVolume), cuePack: normalizeCuePack(state.cuePack),
     mobility: mobilityBlob(),
-    loudCuesV33: true, anvilLayoutV38: true, anvilXrdlV49: true, neckIsoV50: true, anvilPsoasSitupV58: true, emberSplitV59: true, anvilPsoasDoubleV60: true, anvilWeeklySpecialV61: true,
+    loudCuesV33: true, anvilLayoutV38: true, anvilXrdlV49: true, neckIsoV50: true, anvilPsoasSitupV58: true, emberSplitV59: true, anvilPsoasDoubleV60: true, anvilWeeklySpecialV61: true, anvilSixLiftV64: true,
     weeklySpecial: sanitizeWeeklySpecial(state.weeklySpecial),
     dayDrafts: sanitizeDayDrafts(state.dayDrafts),
     exerciseEdits: sanitizeEdits(state.exerciseEdits),
@@ -322,6 +357,7 @@ function backupPayload(){
     mobilityLevels: sanitizeMobLevels(state.mobilityLevels),
     dayOrder: sanitizeDayOrder(state.dayOrder),
     weeklySpecial: sanitizeWeeklySpecial(state.weeklySpecial), // v61
+    anvilSixLiftV64: true, // v64
   };
 }
 
@@ -477,6 +513,7 @@ function applyBackup(raw){
         mobilityLevels: sanitizeMobLevels(raw.mobilityLevels), // v55; older backups have none → all Medium
         dayOrder: sanitizeDayOrder(raw.dayOrder), // v57
         ...(raw.weeklySpecial && typeof raw.weeklySpecial === "object" ? { weeklySpecial: sanitizeWeeklySpecial(raw.weeklySpecial), anvilWeeklySpecialV61: true } : {}), // v61
+        ...(raw.anvilSixLiftV64 === true ? { anvilSixLiftV64: true } : {}), // v64: older backups get the 6-lift migration on load
         ...(raw.mobility && typeof raw.mobility === "object" && Array.isArray(raw.mobility.exercises) ? { mobility: { active: raw.mobility.active === true, exercises: raw.mobility.exercises } } : {}),
       }));
       if (Array.isArray(raw.walks)) {
