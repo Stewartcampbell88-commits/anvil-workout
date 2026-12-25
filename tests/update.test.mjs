@@ -37,7 +37,7 @@ test(`update from live (${LIVE_REV}) keeps every saved byte that matters`, async
     const a = after.exercises.find((e) => e.id === b.id);
     if (a) assert.deepEqual(a.setsLog, b.setsLog, `in-progress sets survive the update: ${b.id}`);
   }
-  assert.deepEqual(after.exercises.slice(0, 6).map((e) => e.id), ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single"]);
+  assert.deepEqual(after.exercises.slice(0, 5).map((e) => e.id), ["squat", "bench", "row", "psoas-situp-single", "rev-hyper"]);
   assert.deepEqual([after.programId, after.dayIndex, after.soundVolume, after.cuePack], [before.programId, before.dayIndex, before.soundVolume, before.cuePack]);
   assert.deepEqual(await p.evaluate((ks) => ks.map((k) => localStorage.getItem(k)), [KEYS.WALKS, KEYS.SYNC, KEYS.TOKENS]).then((v) => [v[0], JSON.parse(v[1]).name, v[2]]), [beforeOther[0], "Stewart", beforeOther[2]]);
   assert.deepEqual(JSON.parse((await ls(p, "anvil_app_v3_snap")).state).history, before.history, "pre-update snapshot taken");

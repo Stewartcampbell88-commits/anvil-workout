@@ -672,13 +672,13 @@ function renderHowToGuide(){
   </div>`;
 }
 
-/** v67 OLED black theme for ANVIL only: Day A electric cyan, Day B volt lime, Mobility (and any non-A/B view) cyan.
+/** v67/v68 OLED black theme for ANVIL only: Day A electric cyan, Day B volt lime, Day C ember orange (white on accent), Mobility cyan.
  *  Other programs (EMBER, TITAN, …) get no data-theme, so they keep the original palette. */
 function applyAnvilTheme(){
   const root = document.documentElement;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (state.programId === "anvil") {
-    root.dataset.theme = state.mobile ? "anvil-mob" : (state.dayIndex === 1 ? "anvil-b" : "anvil-a");
+    root.dataset.theme = state.mobile ? "anvil-mob" : (state.dayIndex === 1 ? "anvil-b" : state.dayIndex === 2 ? "anvil-c" : "anvil-a");
     if (meta) meta.setAttribute("content", "#000000");
   } else {
     delete root.dataset.theme;

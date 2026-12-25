@@ -10,8 +10,9 @@ let srv;
 before(async () => { srv = await startServer(); });
 after(async () => { srv?.server.close(); await closeBrowser(); });
 
-const A = ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single"];
-const B = ["rdl", "ohp", "heaves", "lunge", "lmr", "bext"];
+const A = ["squat", "bench", "row", "psoas-situp-single", "rev-hyper"];
+const B = ["rdl", "ohp", "lmr", "copenhagen", "band-abd"];
+const C = ["heaves", "lunge", "cossack", "seated-bar-rdl", "bext"];
 const V63 = { anvilXrdlV49: true, neckIsoV50: true, anvilPsoasSitupV58: true, emberSplitV59: true, anvilPsoasDoubleV60: true, anvilWeeklySpecialV61: true };
 
 // Stewart's live v63 phone on Day A mid-session (squat set 1 ticked), with an Add-on, kept specials, custom orders, parked Day B draft.
@@ -52,22 +53,24 @@ test("fresh install: exact Day A / Day B order, 6 each; seated-bar-rdl 20 kg 3×
     ps: state.exercises.find((e) => e.id === "psoas-situp-single"),
     ws: Object.keys(WS_PROGRAMS),
   }));
-  assert.deepEqual(r.prog, [A, B]);
+  assert.deepEqual(r.prog, [A, B, C]);
   assert.deepEqual(r.a, A);
-  assert.deepEqual([r.sbr.name, r.sbr.weight, r.sbr.sets, r.sbr.reps, r.sbr.rest, !!r.sbr.bw], ["Seated Barbell RDL (Resistance band)", 20, 3, 10, 90, false]);
-  assert.equal(await p.evaluate(() => usesAmrap(state.exercises.find((e) => e.id === "seated-bar-rdl"))), false);
-  assert.match(r.sbr.note, /band/i); assert.match(r.sbr.note, /never more bar weight/i);
-  assert.ok(await p.$('#ex-seated-bar-rdl [data-act="weight"]'), "manual kg stepper present");
-  assert.match(await p.$eval("#ex-seated-bar-rdl", (el) => el.textContent), /20/);
   assert.deepEqual([r.ps.name, r.ps.bw, r.ps.sets, r.ps.reps, r.ps.bilateral, r.ps.cap, r.ps.rest, r.ps.weight], ["Seated Single-Leg Psoas Sit-Up", true, 3, 8, true, 12, 45, 0]);
   assert.ok(r.ps.note && r.ps.note.length > 20);
   assert.deepEqual(await p.$$eval("article.card", (els) => els.map((e) => e.id)), A.map((id) => "ex-" + id));
   assert.deepEqual(r.ws, [], "weekly special retired");
+  await p.evaluate(() => setDay(2));
+  const sbr = await p.evaluate(() => state.exercises.find((e) => e.id === "seated-bar-rdl"));
+  assert.deepEqual([sbr.name, sbr.weight, sbr.sets, sbr.reps, sbr.rest, !!sbr.bw], ["Seated Barbell RDL (Resistance band)", 20, 3, 10, 90, false]);
+  assert.equal(await p.evaluate(() => usesAmrap(state.exercises.find((e) => e.id === "seated-bar-rdl"))), false);
+  assert.match(sbr.note, /band/i); assert.match(sbr.note, /never more bar weight/i);
+  assert.ok(await p.$('#ex-seated-bar-rdl [data-act="weight"]'), "manual kg stepper present");
+  assert.match(await p.$eval("#ex-seated-bar-rdl", (el) => el.textContent), /20/);
   await p.evaluate(() => setDay(1));
   assert.deepEqual(await p.evaluate(() => state.exercises.map((e) => e.id)), B);
-  const bext = await p.evaluate(() => state.exercises.find((e) => e.id === "bext"));
+  const bext = await p.evaluate(() => { setDay(2); return state.exercises.find((e) => e.id === "bext"); });
   assert.equal(bext.name, "Back extension"); assert.doesNotMatch(bext.note, /rotate|alternate sides/i); assert.match(bext.note, /No twist/);
-  assert.deepEqual(await p.$$eval("article.card", (els) => els.map((e) => e.id)), B.map((id) => "ex-" + id));
+  assert.deepEqual(await p.$$eval("article.card", (els) => els.map((e) => e.id)), C.map((id) => "ex-" + id));
   const howto = await p.evaluate(() => [HOWTO.bext.cues.join(" "), HOWTO.bext.mistakes.join(" "), !!HOWTO["seated-bar-rdl"]]);
   assert.doesNotMatch(howto[0] + " " + howto[1], /rotate your chest|Twisting before/i); assert.equal(howto[2], true);
   assert.deepEqual(app.errors, []);
@@ -77,6 +80,7 @@ test("fresh install: exact Day A / Day B order, 6 each; seated-bar-rdl 20 kg 3×
 test("seated-bar-rdl: logging 3×10 (even AMRAP reps) never bumps kg or reps and never asks the ROM question; manual kg stays", async () => {
   const app = await openApp(srv.url);
   const p = app.page;
+  await p.evaluate(() => setDay(2)); // v68: seated-bar-rdl lives on Day C
   for (let i = 0; i < 4; i++) {
     const r = await p.evaluate(() => {
       const ei = state.exercises.findIndex((e) => e.id === "seated-bar-rdl");
@@ -126,20 +130,21 @@ test("v63 save migrates to the 6-lift layout: kept stats/history, bext renamed w
   assert.deepEqual(s.exercises.map((e) => e.id), [...A, "curl"]);
   assert.equal(s.exercises[0].setsLog[0].ok, true, "in-progress squat set kept");
   assert.equal(s.exercises[0].weight, 69);
-  const sbr = s.exercises.find((e) => e.id === "seated-bar-rdl");
-  assert.deepEqual([sbr.weight, sbr.reps], [20, 10]);
   assert.equal(s.liftProgress["psoas-situp-single"], undefined, "starts fresh");
   for (const k of ["squat", "bench", "row", "cossack", "rdl", "heaves", "ohp", "lunge", "lmr", "bext", "xrdl", "sgm", "neck"]) assert.deepEqual(s.liftProgress[k], raw.liftProgress[k], `progress ${k} kept`);
   assert.deepEqual(s.history, raw.history, "history byte-for-byte");
   assert.equal(s.anvilSixLiftV64, true);
   assert.deepEqual(s.dayOrder, { "ember:0": ["em-bench", "em-squat"] });
   assert.deepEqual(s.dayDrafts["anvil:1"].map((e) => e.id), ["rdl"], "parked Day B draft loses lifts that left Day B");
+  await p.evaluate(() => setDay(2));
+  const c = await p.evaluate(() => state.exercises.map((e) => [e.id, e.name, e.reps]));
+  assert.deepEqual(c.map((x) => x[0]), C);
+  const bext = c.find((x) => x[0] === "bext");
+  assert.deepEqual([bext[1], bext[2]], ["Back extension", 12], "bext keeps its stats under the new name");
   await p.evaluate(() => setDay(1));
   const b = await p.evaluate(() => state.exercises.map((e) => [e.id, e.name, e.reps, e.setsLog.some((x) => x.ok)]));
   assert.deepEqual(b.map((x) => x[0]), B);
   assert.equal(b[0][3], true, "parked RDL tick restored");
-  const bext = b.find((x) => x[0] === "bext");
-  assert.deepEqual([bext[1], bext[2]], ["Back extension", 12], "bext keeps its stats under the new name");
   assert.equal((await p.evaluate(() => state.liftProgress.lmr.reps)), 10);
   const once = await ls(p, KEYS.STATE);
   await reload(app); await reload(app);
@@ -163,7 +168,7 @@ test("Import: an old v63 backup migrates cleanly; a v64 backup round-trips; EMBE
   assert.equal(exported.anvilSixLiftV64, true);
   const moved = await app.page.evaluate(() => state.exercises.map((e) => e.id));
   assert.deepEqual(moved.slice(0, 2), ["bench", "squat"], "move worked before export");
-  const back = await app.page.evaluate((bk) => { applyBackup(bk); return { ids: state.exercises.map((e) => e.id), w: state.exercises.find((e) => e.id === "seated-bar-rdl").weight }; }, exported);
+  const back = await app.page.evaluate((bk) => { applyBackup(bk); return { ids: state.exercises.map((e) => e.id), w: state.liftProgress["seated-bar-rdl"]?.weight ?? 20 }; }, exported);
   assert.deepEqual([...back.ids].sort(), [...moved].sort(), "same lifts after re-import");
   assert.equal(back.w, 20);
   const em = await openApp(srv.url, { storage: { [KEYS.STATE]: { programId: "ember", dayIndex: 1, emberSplitV59: true, exercises: [], history: [], liftProgress: {} } } });

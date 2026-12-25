@@ -162,7 +162,7 @@ test("per profile: ANVIL edits don't touch EMBER / 5×5 lifts (same ids); BW lif
   const em = await p.evaluate(() => { const e = state.exercises.find((x) => x.id === "em-squat"); return [e.sets, e.rest, kgStepFor(e)]; });
   assert.deepEqual(em, [3, 75, 2.5]);
   await editLift(p, "em-squat", { kgStep: 1 });
-  await p.evaluate(() => setProgram("anvil", 1));
+  await p.evaluate(() => setProgram("anvil", 2));
   await editLift(p, "heaves", { weight: -15 });
   const s = await ls(p, KEYS.STATE);
   assert.deepEqual(Object.keys(s.exerciseEdits).sort(), ["anvil", "ember"]);

@@ -40,7 +40,7 @@ test("v64: Double-leg psoas sit-up left ANVIL Day B (6-lift split) but stays in 
     const x = LIBRARY.flatMap((g) => g.lifts).find((e) => e.id === "psoas-situp");
     return { ids: d.map((e) => e.id), x, sw: switchSecFor(x), howto: HOWTO[howtoKey(x)] };
   });
-  assert.deepEqual(r.ids, ["rdl", "ohp", "heaves", "lunge", "lmr", "bext"]);
+  assert.deepEqual(r.ids, ["rdl", "ohp", "lmr", "copenhagen", "band-abd"]);
   assert.equal(r.x.name, DOUBLE); assert.equal(r.x.note, DOUBLE_NOTE); assert.equal(r.x.bilateral, false);
   assert.deepEqual([r.x.sets, r.x.reps, r.x.cap, r.x.rest, r.x.weight], [3, 8, 12, 45, 0]);
   assert.equal(r.sw, 0, "no switch-sides countdown");
@@ -75,7 +75,7 @@ test("v59 save migrates: same lift becomes double-leg; progress, history, order 
   const raw = v59DayB();
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: raw } });
   let s = await ls(app.page, KEYS.STATE);
-  const ids = [...["rdl", "ohp", "heaves", "lunge", "lmr", "bext"], "psoas-situp"]; // v64: mid-session double-leg sit-up stays until this session is logged
+  const ids = [...["rdl", "ohp", "lmr", "copenhagen", "band-abd"], "psoas-situp"]; // v64: mid-session double-leg sit-up stays until this session is logged
   assert.deepEqual(s.exercises.map((e) => e.id), ids);
   const x = s.exercises.find((e) => e.id === "psoas-situp");
   assert.equal(x.name, DOUBLE); assert.equal(x.note, DOUBLE_NOTE); assert.equal(x.bilateral, false);

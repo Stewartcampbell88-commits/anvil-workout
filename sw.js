@@ -1,4 +1,4 @@
-const CACHE = "anvil-v67";
+const CACHE = "anvil-v68";
 // The preview copy (/anvil-preview/, formerly /preview/) runs on the same origin as live, and Cache Storage is per origin: give it its own
 // cache names and make each flavour delete only its own old caches.
 const PREVIEW = /\/(anvil-)?preview\//.test(self.location.pathname);
@@ -7,16 +7,16 @@ const mine = (k) => PREVIEW ? k.startsWith("anvil-preview-") : !k.startsWith("an
 const SHELL = [
   "./",
   "./index.html",
-  "./css/app.css?v=anvil-v67",
-  "./js/core.js?v=anvil-v67",
-  "./js/walk.js?v=anvil-v67",
-  "./js/audio.js?v=anvil-v67",
-  "./js/state.js?v=anvil-v67",
-  "./js/session.js?v=anvil-v67",
-  "./js/progress.js?v=anvil-v67",
-  "./js/render.js?v=anvil-v67",
-  "./js/howto.js?v=anvil-v67",
-  "./js/main.js?v=anvil-v67",
+  "./css/app.css?v=anvil-v68",
+  "./js/core.js?v=anvil-v68",
+  "./js/walk.js?v=anvil-v68",
+  "./js/audio.js?v=anvil-v68",
+  "./js/state.js?v=anvil-v68",
+  "./js/session.js?v=anvil-v68",
+  "./js/progress.js?v=anvil-v68",
+  "./js/render.js?v=anvil-v68",
+  "./js/howto.js?v=anvil-v68",
+  "./js/main.js?v=anvil-v68",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",

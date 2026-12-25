@@ -245,6 +245,62 @@ function load(){
       }
       if (program.id === "anvil") baseExs = sixLiftDayFromSaved(baseExs, seeded);
     }
+    // v68 ANVIL 3-day A/B/C (one-shot, idempotent): 5 fixed lifts a day. Kept lifts keep their sets / skips and progress by id,
+    // even when they moved to another day; lifts that moved day carry any parked mid-session work to their new day.
+    // Old ANVIL custom day orders are dropped so the new order shows.
+    let threeDayChanged = false;
+    if (raw.anvilThreeDayV68 !== true) {
+      threeDayChanged = true;
+      const parked = {};
+      for (const k of ["anvil:0", "anvil:1", "anvil:2"]) {
+        delete dayOrder[k];
+        if (dayDrafts[k]) { parked[k] = dayDrafts[k]; delete dayDrafts[k]; }
+      }
+      const onScreenKey = program.id === "anvil" ? `anvil:${dayIndex}` : null;
+      if (onScreenKey && !parked[onScreenKey]) parked[onScreenKey] = baseExs;
+      const home = {};
+      for (let d = 0; d < getProgram("anvil").days.length; d++) for (const e of seedProgram("anvil", d)) home[e.id] = d;
+      const moved = {}; // new day → lifts that moved there with work in progress
+      for (const [k, list] of Object.entries(parked)) {
+        const from = Number(k.split(":")[1]);
+        const keep = [];
+        for (const e of list) {
+          const to = home[e.id];
+          if (to == null || to === from || isWeeklySpecial(e)) { keep.push(e); continue; }
+          // Moved lift with work in progress on the day that's on screen: stays here until this session is logged.
+          if (k === onScreenKey && hasDraftWork([e])) { keep.push(e); continue; }
+          if (hasDraftWork([e])) (moved[to] ||= []).push(e);
+        }
+        const target = from <= 1 ? from : 0;
+        const ids = new Set(seedProgram("anvil", target).map(e => e.id));
+        const kept = keep.filter(e => ids.has(e.id) || e.block === "Add-on" || (k === onScreenKey && home[e.id] != null && hasDraftWork([e])));
+        if (kept.length && hasDraftWork(kept)) dayDrafts[`anvil:${target}`] = kept;
+      }
+      for (const [to, list] of Object.entries(moved)) {
+        const k = `anvil:${to}`;
+        const cur = dayDrafts[k] || seedProgram("anvil", Number(to));
+        const byMoved = new Map(list.map(e => [e.id, e]));
+        // Lay the moved lift's in-progress sets / skip over its fresh slot on the new day.
+        const out = cur.map(e => {
+          const m = byMoved.get(e.id);
+          if (!m) return e;
+          byMoved.delete(e.id);
+          const log = Array.isArray(m.setsLog) && m.setsLog.length === e.sets ? m.setsLog.map(x => ({...x})) : e.setsLog;
+          return {...e, setsLog: log, skipped: !!m.skipped, ...(m.skipped && m.skipReason ? { skipReason: m.skipReason } : {}), ...(m.skipped && m.skipNote ? { skipNote: m.skipNote } : {})};
+        });
+        dayDrafts[k] = [...out, ...byMoved.values()];
+      }
+      if (program.id === "anvil") {
+        const d = dayDrafts[onScreenKey];
+        if (d && hasDraftWork(d)) {
+          baseExs = mergeDraftIntoDay(seedProgram("anvil", dayIndex), d, liftProgress);
+          // Lifts that moved to another day but had work in progress here stay until this session is logged.
+          const have = new Set(baseExs.map(e => e.id));
+          const staying = d.filter(e => !have.has(e.id) && home[e.id] != null && home[e.id] !== dayIndex && hasDraftWork([e]));
+          if (staying.length) baseExs = [...baseExs, ...applyProgress(hydrate(staying) || [], liftProgress, "anvil", exerciseEdits)];
+        } else baseExs = sixLiftDayFromSaved(baseExs, seeded);
+      }
+    }
     // v61 Weekly special (ANVIL Day B): rotation state starts at move 1, session 1 (one-shot); the slot itself is
     // (re)built from that state on every load, so it is idempotent and never touches progress or the saved order.
     let weeklySpecial = sanitizeWeeklySpecial(raw.weeklySpecial);
@@ -282,7 +338,7 @@ function load(){
       state.exercises = withWeeklySpecial(applyProgress(withKeptSpecials(state.exercises, program.id, dayIndex), liftProgress, program.id, exerciseEdits), program.id, dayIndex);
       if (JSON.stringify(state.exercises.map(e => e.id)) !== before) wsChanged = true;
     }
-    if (wsChanged ||normalizeWaveTargets() || needsCueMigration || layoutChanged || xrdlChanged || neckChanged || psoasSitupChanged || emberSplitChanged || psoasDoubleChanged || sixLiftChanged) save();
+    if (wsChanged ||normalizeWaveTargets() || needsCueMigration || layoutChanged || xrdlChanged || neckChanged || psoasSitupChanged || emberSplitChanged || psoasDoubleChanged || sixLiftChanged || threeDayChanged) save();
     // Re-open Mobility if the app was closed mid-mobility (ANVIL only)
     if (raw.mobility?.active === true && program.id === "anvil") swapMobility(true);
   } catch (e) {
@@ -305,6 +361,26 @@ function sixLiftDayFromSaved(saved, seeded){
   const extras = (saved || []).filter(e => !ids.has(e.id) && !isWeeklySpecial(e) && (e.block === "Add-on" || hasDraftWork([e])));
   return [...merged, ...extras];
 }
+/** v68: fresh ANVIL day with a parked draft laid over it (same rules as dayWithDraft, usable before state exists). */
+function mergeDraftIntoDay(base, draft, progress){
+  const byId = new Map(base.map(e => [e.id, e]));
+  const out = [];
+  for (const dd of draft) {
+    let src = byId.get(dd.id);
+    if (!src) {
+      if (isWeeklySpecial(dd) || dd.block !== "Add-on") continue;
+      const h = hydrate([dd]);
+      if (!h) continue;
+      src = applyProgress(h, progress || {}, "anvil")[0];
+    }
+    byId.delete(dd.id);
+    const log = (dd.setsLog || []).slice(0, src.sets).map(x => ({...x}));
+    while (log.length < src.sets) log.push({ok:false, miss:false});
+    out.push({...src, block: src.block === "Add-on" && dd.block !== "Add-on" ? dd.block : src.block, setsLog: log, skipped: !!dd.skipped, ...(dd.skipped && dd.skipReason ? { skipReason: dd.skipReason } : {}), ...(dd.skipped && dd.skipNote ? { skipNote: dd.skipNote } : {})});
+  }
+  base.forEach((e, i) => { if (byId.has(e.id)) out.splice(Math.min(i, out.length), 0, e); });
+  return out;
+}
 /** v57 { "anvil:0": [ids…] } — only string-array values kept. */
 function sanitizeDayOrder(o){
   const out = {};
@@ -323,7 +399,7 @@ function saveState(){
     bodyWeightLog: state.bodyWeightLog || [],
     soundVolume: clampVolume(state.soundVolume), cuePack: normalizeCuePack(state.cuePack),
     mobility: mobilityBlob(),
-    loudCuesV33: true, anvilLayoutV38: true, anvilXrdlV49: true, neckIsoV50: true, anvilPsoasSitupV58: true, emberSplitV59: true, anvilPsoasDoubleV60: true, anvilWeeklySpecialV61: true, anvilSixLiftV64: true,
+    loudCuesV33: true, anvilLayoutV38: true, anvilXrdlV49: true, neckIsoV50: true, anvilPsoasSitupV58: true, emberSplitV59: true, anvilPsoasDoubleV60: true, anvilWeeklySpecialV61: true, anvilSixLiftV64: true, anvilThreeDayV68: true,
     weeklySpecial: sanitizeWeeklySpecial(state.weeklySpecial),
     dayDrafts: sanitizeDayDrafts(state.dayDrafts),
     exerciseEdits: sanitizeEdits(state.exerciseEdits),
@@ -358,6 +434,7 @@ function backupPayload(){
     dayOrder: sanitizeDayOrder(state.dayOrder),
     weeklySpecial: sanitizeWeeklySpecial(state.weeklySpecial), // v61
     anvilSixLiftV64: true, // v64
+    anvilThreeDayV68: true, // v68
   };
 }
 
@@ -513,7 +590,8 @@ function applyBackup(raw){
         mobilityLevels: sanitizeMobLevels(raw.mobilityLevels), // v55; older backups have none → all Medium
         dayOrder: sanitizeDayOrder(raw.dayOrder), // v57
         ...(raw.weeklySpecial && typeof raw.weeklySpecial === "object" ? { weeklySpecial: sanitizeWeeklySpecial(raw.weeklySpecial), anvilWeeklySpecialV61: true } : {}), // v61
-        ...(raw.anvilSixLiftV64 === true ? { anvilSixLiftV64: true } : {}), // v64: older backups get the 6-lift migration on load
+        ...(raw.anvilSixLiftV64 === true ? { anvilSixLiftV64: true } : {}),
+        ...(raw.anvilThreeDayV68 === true ? { anvilThreeDayV68: true } : {}), // v68: older backups get the 3-day migration on load // v64: older backups get the 6-lift migration on load
         ...(raw.mobility && typeof raw.mobility === "object" && Array.isArray(raw.mobility.exercises) ? { mobility: { active: raw.mobility.active === true, exercises: raw.mobility.exercises } } : {}),
       }));
       if (Array.isArray(raw.walks)) {

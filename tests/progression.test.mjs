@@ -112,13 +112,13 @@ test("3 failed sessions → reset week drops 2.5 kg", async () => {
 });
 
 test("negative (assist) kg: wave bump moves toward 0 (less assist)", async () => {
-  const o = await sess({ day: 1, id: "heaves", patch: { reps: 12, weight: -10, streak: 2 } });
+  const o = await sess({ day: 2, id: "heaves", patch: { reps: 12, weight: -10, streak: 2 } });
   assert.deepEqual(W(o), { reps: 6, weight: -7.5, streak: 0 });
 });
 
 test("negative (assist) kg: − button goes below 0 to the −50 floor, shown as kg assist", async () => {
   const r = await app.page.evaluate(() => {
-    setProgram("anvil", 1); const ei = state.exercises.findIndex((e) => e.id === "heaves");
+    setProgram("anvil", 2); const ei = state.exercises.findIndex((e) => e.id === "heaves");
     state.exercises[ei].weight = 0; for (let i = 0; i < 30; i++) bumpWeight(ei, -2.5);
     const card = document.getElementById("ex-heaves");
     return { w: state.exercises[ei].weight, kg: card.querySelector(".kg").textContent, lab: card.textContent.includes("kg assist"), prog: state.liftProgress.heaves.weight };
@@ -127,17 +127,17 @@ test("negative (assist) kg: − button goes below 0 to the −50 floor, shown as
 });
 
 test("negative (assist) kg: reset week adds assist (−2.5)", async () => {
-  const o = await sess({ day: 1, id: "heaves", patch: { reps: 6, weight: -10, failStreak: 2 }, reps: [6, 5, 4] });
+  const o = await sess({ day: 2, id: "heaves", patch: { reps: 6, weight: -10, failStreak: 2 }, reps: [6, 5, 4] });
   assert.equal(o.ex.weight, -12.5);
 });
 
 test("Back extension (twist): finisher never gains kg, holds at 3×12", async () => {
-  let o = await sess({ day: 1, id: "bext", patch: { reps: 12, weight: 0, streak: 2 } });
+  let o = await sess({ day: 2, id: "bext", patch: { reps: 12, weight: 0, streak: 2 } });
   assert.deepEqual(W(o), { reps: 12, weight: 0, streak: 0 });
   assert.ok(o.notes.some((n) => /finisher — hold 3×12, no kg/.test(n)));
-  o = await sess({ day: 1, id: "bext", patch: { reps: 10, weight: 0, streak: 2 } });
+  o = await sess({ day: 2, id: "bext", patch: { reps: 10, weight: 0, streak: 2 } });
   assert.deepEqual(W(o), { reps: 12, weight: 0, streak: 0 });
-  o = await sess({ day: 1, id: "bext", patch: { reps: 10, weight: 0, streak: 0 }, reps: [10, 10, 14] });
+  o = await sess({ day: 2, id: "bext", patch: { reps: 10, weight: 0, streak: 0 }, reps: [10, 10, 14] });
   assert.equal(o.ex.weight, 0, "no AMRAP kg on the finisher");
   assert.equal(o.hist.lifts[0].amrapReps, undefined);
 });
@@ -155,7 +155,7 @@ test("heave ladder: 3 clean at 12 graduates a stage (no kg)", async () => {
 });
 
 test("cossack ladder: 3 clean at 12 graduates to the next stage at 6", async () => {
-  const o = await sess({ id: "cossack", patch: { reps: 12, streak: 2, levelIndex: 0 } });
+  const o = await sess({ day: 2, id: "cossack", patch: { reps: 12, streak: 2, levelIndex: 0 } });
   assert.deepEqual({ r: o.ex.reps, l: o.ex.levelIndex, n: o.ex.name }, { r: 6, l: 1, n: "Bodyweight Cossack (short)" });
 });
 

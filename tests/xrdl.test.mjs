@@ -46,7 +46,7 @@ test("v48 Day A save migrates: slrdl → xrdl in the same slot, everything else 
   const raw = v48DayA();
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: raw } });
   const s = await ls(app.page, KEYS.STATE);
-  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single", "curl"]);
+  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "psoas-situp-single", "rev-hyper", "curl"]);
   assert.equal(s.exercises[0].setsLog[0].ok, true, "in-progress squat set kept");
   assert.equal(s.exercises[0].weight, 69);
   assert.deepEqual(s.liftProgress.slrdl, raw.liftProgress.slrdl, "old Single-leg RDL progress kept");
@@ -55,7 +55,7 @@ test("v48 Day A save migrates: slrdl → xrdl in the same slot, everything else 
   assert.equal(await app.page.$("#ex-slrdl"), null);
   // Stable on reload
   await reload(app);
-  assert.deepEqual((await ls(app.page, KEYS.STATE)).exercises.map((e) => e.id), ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single", "curl"]);
+  assert.deepEqual((await ls(app.page, KEYS.STATE)).exercises.map((e) => e.id), ["squat", "bench", "row", "psoas-situp-single", "rev-hyper", "curl"]);
   // Old slrdl history still renders in Progress / Session log
   await app.page.evaluate(() => { ui.panel = "settings"; ui.settingsTab = "progress"; render(); ui.settingsTab = "history"; render(); });
   assert.deepEqual(app.errors, []);
@@ -75,7 +75,7 @@ test("Stewart on Day B: switching to Day A shows the new lift; slrdl progress su
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: raw } });
   await app.page.evaluate(() => setDay(0));
   const s = await ls(app.page, KEYS.STATE);
-  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single"]);
+  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "psoas-situp-single", "rev-hyper"]);
   assert.deepEqual(s.liftProgress.slrdl, { reps: 8, weight: 10, streak: 0, failStreak: 0 });
   assert.equal(s.history.length, raw.history.length);
   assert.deepEqual(app.errors, []);

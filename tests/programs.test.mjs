@@ -10,10 +10,10 @@ const days = (pid) => app.page.evaluate((pid) => getProgram(pid).days.map((d) =>
 
 test("ANVIL Day A / Day B lists (v64: fixed 6-lift split)", async () => {
   const d = await days("anvil");
-  assert.deepEqual(d.map((x) => x.label), ["A", "B"]);
-  assert.deepEqual(d[0].ids, ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single"]);
-  assert.deepEqual(d[1].ids, ["rdl", "ohp", "heaves", "lunge", "lmr", "bext"]);
-  assert.equal(d[1].names[5], "Back extension");
+  assert.deepEqual(d.map((x) => x.label), ["A", "B", "C"]);
+  assert.deepEqual(d[0].ids, ["squat", "bench", "row", "psoas-situp-single", "rev-hyper"]);
+  assert.deepEqual(d[1].ids, ["rdl", "ohp", "lmr", "copenhagen", "band-abd"]);
+  assert.equal(d[2].names[4], "Back extension");
 });
 
 test("EMBER Day A / Day B lists", async () => {
@@ -36,7 +36,7 @@ test("Back extension is a bodyweight finisher with 0 kg and no AMRAP", async () 
 
 test("fresh install opens ANVIL Day A and renders every lift card with no page errors", async () => {
   const ids = await app.page.$$eval("article.card", (els) => els.map((e) => e.id));
-  assert.deepEqual(ids, ["ex-squat", "ex-bench", "ex-row", "ex-cossack", "ex-seated-bar-rdl", "ex-psoas-situp-single"]);
+  assert.deepEqual(ids, ["ex-squat", "ex-bench", "ex-row", "ex-psoas-situp-single", "ex-rev-hyper"]);
   assert.deepEqual(app.errors, []);
 });
 

@@ -322,3 +322,6 @@ html[data-theme^="anvil-"] .set.ok .set-hit { background:var(--primary); color:v
 html[data-theme^="anvil-"] .timer-bar .big,
 html[data-theme^="anvil-"] .rest-box .big { color:var(--primary); }
 html[data-theme^="anvil-"] .ws-pill { color:var(--primary-fg); }
+
+/* v68 ANVIL Day C: ember orange accent, white text on filled accent */
+html[data-theme="anvil-c"] { --primary:#FF5500; --primary-fg:#ffffff; }

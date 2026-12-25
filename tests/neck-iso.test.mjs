@@ -86,14 +86,14 @@ test("v49 ANVIL save migrates straight on to the v64 6-lift layout; history + pr
   const raw = v49DayA();
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: raw } });
   const s = await ls(app.page, KEYS.STATE);
-  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single", "curl"]);
+  assert.deepEqual(s.exercises.map((e) => e.id), ["squat", "bench", "row", "psoas-situp-single", "rev-hyper", "curl"]);
   assert.equal(s.exercises[0].setsLog[0].ok, true, "in-progress squat set kept");
   assert.equal(s.exercises[0].weight, 69);
   assert.deepEqual(s.history, raw.history, "history byte-for-byte");
   for (const [k, v] of Object.entries(raw.liftProgress)) assert.deepEqual(s.liftProgress[k], v, `progress ${k} kept`);
   assert.equal(s.neckIsoV50, true);
   await reload(app);
-  assert.deepEqual((await ls(app.page, KEYS.STATE)).exercises.map((e) => e.id), ["squat", "bench", "row", "cossack", "seated-bar-rdl", "psoas-situp-single", "curl"]);
+  assert.deepEqual((await ls(app.page, KEYS.STATE)).exercises.map((e) => e.id), ["squat", "bench", "row", "psoas-situp-single", "rev-hyper", "curl"]);
   assert.deepEqual(app.errors, []);
   await app.close();
   // After v50 a removed neck stays removed

@@ -19,8 +19,11 @@ const focusPsoasSingle = (page) => page.evaluate(() => {
 test("single-side lifts come from the existing 'each side' (bilateral) flag; default 10 s; others off", async () => {
   const app = await openApp(srv.url, { storage: { [KEYS.STATE]: dayA() } });
   const r = await app.page.evaluate(() => Object.fromEntries(state.exercises.map((e) => [e.id, switchSecFor(e)])));
-  assert.equal(r["psoas-situp-single"], 10); assert.equal(r.cossack, 10);
-  for (const id of ["squat", "bench", "row", "seated-bar-rdl"]) assert.equal(r[id], 0, id);
+  assert.equal(r["psoas-situp-single"], 10);
+  for (const id of ["squat", "bench", "row"]) assert.equal(r[id], 0, id);
+  const c = await app.page.evaluate(() => { setDay(2); return Object.fromEntries(state.exercises.map((e) => [e.id, switchSecFor(e)])); });
+  assert.equal(c.cossack, 10);
+  for (const id of ["heaves", "seated-bar-rdl", "bext"]) assert.equal(c[id], 0, id);
   const lib = await app.page.evaluate(() => LIBRARY.flatMap((g) => g.lifts).filter((l) => l.bilateral).every((l) => switchSecFor(l) === 10));
   assert.equal(lib, true);
   await app.close();
